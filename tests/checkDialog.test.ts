@@ -166,4 +166,74 @@ describe("checkDialog", () => {
     expect(checkModifiers[0].ignored).toBe(false);
     expect(resolved).toBe(false);
   });
+
+  it("maps rollTwice: null to context.rollTwice === false (the explicit off-sentinel PF2e uses)", () => {
+    const context: { rollTwice?: "keep-higher" | "keep-lower" | false } = {};
+    let resolved: boolean | null = null;
+    const dialog = {
+      check: { modifiers: [], calculateTotal: () => {} },
+      context,
+      resolve: (v: boolean) => { resolved = v; },
+      close: () => {},
+      element: { hide: () => {} },
+    };
+
+    queueCheckOptions({ rollTwice: null });
+    onRenderCheckDialog(dialog);
+
+    expect(context.rollTwice).toBe(false);
+    expect(resolved).toBe(true);
+  });
+
+  it("leaves context.rollTwice untouched when rollTwice is omitted from the queue", () => {
+    const context: { rollTwice?: "keep-higher" | "keep-lower" | false } = { rollTwice: "keep-higher" };
+    let resolved: boolean | null = null;
+    const dialog = {
+      check: { modifiers: [], calculateTotal: () => {} },
+      context,
+      resolve: (v: boolean) => { resolved = v; },
+      close: () => {},
+      element: { hide: () => {} },
+    };
+
+    queueCheckOptions({ disabledSlugs: [] });
+    onRenderCheckDialog(dialog);
+
+    expect(context.rollTwice).toBe("keep-higher");
+    expect(resolved).toBe(true);
+  });
+
+  it("applies both disabledSlugs and custom modifiers when both are queued together in one dialog pass", () => {
+    const ctorCalls = installFakeModifierCtor();
+    const checkModifiers = [
+      { slug: "ability", ignored: false },
+      { slug: "frightened", ignored: false },
+    ];
+    const pushed: unknown[] = [];
+    let calcCount = 0;
+    let resolved: boolean | null = null;
+    const dialog = {
+      check: {
+        modifiers: checkModifiers,
+        push: (m: unknown) => { pushed.push(m); return 1; },
+        calculateTotal: () => { calcCount++; },
+      },
+      resolve: (v: boolean) => { resolved = v; },
+      close: () => {},
+      element: { hide: () => {} },
+    };
+
+    queueCheckOptions({
+      disabledSlugs: ["frightened"],
+      custom: [{ label: "Bardic Boost", value: 2, type: "circumstance" }],
+    });
+    onRenderCheckDialog(dialog);
+
+    expect(checkModifiers.map((m) => m.ignored)).toEqual([false, true]);
+    expect(ctorCalls).toEqual([{ label: "Bardic Boost", modifier: 2, type: "circumstance" }]);
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toMatchObject({ label: "Bardic Boost", modifier: 2, type: "circumstance" });
+    expect(calcCount).toBeGreaterThanOrEqual(1);
+    expect(resolved).toBe(true);
+  });
 });
