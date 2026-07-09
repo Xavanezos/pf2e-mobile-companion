@@ -1,6 +1,6 @@
 /** Pure distance math for the battle-map ruler. Canvas-free and unit-tested, the
  *  same way `geometry.ts` is — the live `scene.grid` is reduced to a small `GridSpec`
- *  by the thin glue in `BattleMap`, so this file never touches Foundry globals.
+ *  by the thin glue in `CanvasMap`, so this file never touches Foundry globals.
  *
  *  Square grids snap to square centers and count with PF2e's alternating-diagonal
  *  rule (the 1st diagonal is 5 ft, the 2nd 10 ft, repeating — the number a GM sees).

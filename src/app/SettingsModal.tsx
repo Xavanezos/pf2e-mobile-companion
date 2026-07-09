@@ -1,19 +1,13 @@
 import { useState } from "react";
 import { Modal } from "./sheet/parts/Modal";
 import {
-  getMapRenderer, setMapRenderer,
   getDefaultTab, setDefaultTab,
   getFontScale, setFontScale, applyFontScale,
   getVibrate, setVibrate,
 } from "../foundry/settings";
-import type { MapRenderer, FontScale } from "../foundry/mobile";
+import type { FontScale } from "../foundry/mobile";
 import { TAB_IDS, coerceTabId } from "./store";
 import type { TabId } from "./store";
-
-const MAP_RENDERER_CHOICES: { value: MapRenderer; label: string }[] = [
-  { value: "canvas", label: "Foundry canvas (full)" },
-  { value: "lite", label: "Lite (fast)" },
-];
 
 const TAB_LABELS: Record<TabId, string> = {
   sheet: "Sheet",
@@ -66,19 +60,12 @@ function Group<T extends string>({ heading, choices, selected, onSelect }: {
 }
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
-  const [mapRenderer, setMapRendererState] = useState<MapRenderer>(getMapRenderer());
   const [defaultTab, setDefaultTabState] = useState<TabId>(coerceTabId(getDefaultTab()));
   const [fontScale, setFontScaleState] = useState<FontScale>(getFontScale());
   const [vibrate, setVibrateState] = useState<boolean>(getVibrate());
 
   return (
     <Modal title="Settings" onClose={onClose}>
-      <Group
-        heading="Battle map renderer"
-        choices={MAP_RENDERER_CHOICES}
-        selected={mapRenderer}
-        onSelect={(value) => { setMapRendererState(value); void setMapRenderer(value); }}
-      />
       <Group
         heading="Default tab"
         choices={TAB_IDS.map((id) => ({ value: id, label: TAB_LABELS[id] }))}

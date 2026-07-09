@@ -1,7 +1,7 @@
 import {
   registerSettings, isMobileActive, getDefaultTab, getFontScale, applyFontScale,
 } from "./foundry/settings";
-import { applyTakeover, reconcileMapRenderer } from "./foundry/takeover";
+import { applyTakeover } from "./foundry/takeover";
 import { installStrikeRollDialogHook } from "./foundry/actor/strikeActions";
 
 const MODULE_ID = "pf2e-mobile-companion";
@@ -10,7 +10,7 @@ const MODULE_ID = "pf2e-mobile-companion";
 // Foundry fires `init`.
 Hooks.once("init", () => {
   console.log(`${MODULE_ID} | init`);
-  registerSettings(() => { void reconcileMapRenderer(); });
+  registerSettings();
 });
 
 Hooks.once("ready", async () => {

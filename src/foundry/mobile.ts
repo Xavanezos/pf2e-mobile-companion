@@ -17,14 +17,6 @@ export function isMobileDevice({ ua, maxTouchPoints }: DeviceSignals): boolean {
   return /Macintosh/i.test(ua) && maxTouchPoints > 1;
 }
 
-export type MapRenderer = "canvas" | "lite";
-
-/** Pure: the `core.noCanvas` value a given Map renderer needs. The canvas map
- *  needs the canvas ON (noCanvas false); the lite DOM map needs it OFF (true). */
-export function desiredNoCanvas(renderer: MapRenderer): boolean {
-  return renderer === "lite";
-}
-
 export type FontScale = "small" | "medium" | "large";
 
 /** Root font-size in px for a scale. The UI is rem-based, so applying this to the
