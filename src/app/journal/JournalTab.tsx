@@ -4,15 +4,17 @@ import { useJournals } from "./useJournals";
 import { useJournalEntry } from "./useJournalEntry";
 import { JournalPage } from "./JournalPage";
 import { ZoomableImage } from "./ZoomableImage";
+import { ContentLinkModal } from "../sheet/ContentLinkModal";
 import type { LinkHandlers } from "../../foundry/journal/links";
 import type { EntryNode, FolderNode } from "../../foundry/journal/types";
 
 /** The Journal tab: a read-only reader. A list of permission-filtered entries
  *  grouped by collapsible folders; tapping an entry opens its visible pages.
  *  Content links inside a page route via `links` (journal → navigate, actor →
- *  switch to that sheet). */
+ *  switch to that sheet, anything else → the reference popup). */
 export function JournalTab() {
   const [openEntryId, setOpen] = useState<string | null>(null);
+  const [contentUuid, setContentUuid] = useState<string | null>(null);
   const setActorId = useAppStore((s) => s.setActorId);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const links: LinkHandlers = {
@@ -21,9 +23,18 @@ export function JournalTab() {
       setActorId(id);
       setActiveTab("sheet");
     },
+    openContent: (uuid) => setContentUuid(uuid),
   };
-  if (openEntryId) return <EntryView entryId={openEntryId} onBack={() => setOpen(null)} links={links} />;
-  return <JournalList onOpen={setOpen} />;
+  return (
+    <>
+      {openEntryId ? (
+        <EntryView entryId={openEntryId} onBack={() => setOpen(null)} links={links} />
+      ) : (
+        <JournalList onOpen={setOpen} />
+      )}
+      {contentUuid && <ContentLinkModal uuid={contentUuid} onClose={() => setContentUuid(null)} />}
+    </>
+  );
 }
 
 function JournalList({ onOpen }: { onOpen: (id: string) => void }) {

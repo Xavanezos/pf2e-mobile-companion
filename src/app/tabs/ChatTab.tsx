@@ -5,6 +5,7 @@ import { ChatCard } from "../chat/ChatCard";
 import { DamageRollModal } from "../chat/DamageRollModal";
 import { SaveRollModal } from "../chat/SaveRollModal";
 import { SpellEffectModal } from "../chat/SpellEffectModal";
+import { ContentLinkModal } from "../sheet/ContentLinkModal";
 import { StrikeDamageModal } from "../actions/StrikeDamageModal";
 import { rollAttackCardDamage, previewAttackCardDamage, attackCardLabel } from "../../foundry/actor/strikeChatActions";
 import { isNearBottom } from "../chat/scroll";
@@ -76,6 +77,7 @@ export function ChatTab() {
       {popup?.kind === "effect" && actorId && (
         <SpellEffectModal actorId={actorId} uuid={popup.uuid} onClose={close} />
       )}
+      {popup?.kind === "content-link" && <ContentLinkModal uuid={popup.uuid} onClose={close} />}
       {popup?.kind === "strike-damage" && (
         <StrikeDamageModal
           title={attackCardLabel(popup.messageId)}

@@ -8,6 +8,7 @@
 export interface LinkHandlers {
   openEntry: (entryId: string) => void;
   openActor: (actorId: string) => void;
+  openContent: (uuid: string) => void;
 }
 
 /** Resolve a content-link uuid and route it to the mobile UI. */
@@ -26,7 +27,7 @@ export async function routeContentLink(uuid: string, h: LinkHandlers): Promise<v
         h.openActor(doc.id);
         break;
       default:
-        (ui as any)?.notifications?.info?.(doc.name ?? doc.documentName ?? "Link");
+        h.openContent(uuid);
     }
   } catch (err) {
     console.error("[pf2e-mobile] content link failed", err);

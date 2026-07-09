@@ -24,9 +24,14 @@ describe("interactionFromControl", () => {
       .toEqual({ kind: "effect", uuid });
   });
 
-  it("ignores a non-spell-effects link and unrelated controls", () => {
-    expect(interactionFromControl({ action: null, save: null, dc: null, uuid: "Actor.abc" }, "m1")).toBeNull();
+  it("ignores unrelated controls (no action, no uuid)", () => {
     expect(interactionFromControl({ action: "other", save: null, dc: null, uuid: null }, "m1")).toBeNull();
+  });
+
+  it("maps a non-spell-effects content link to a content-link interaction", () => {
+    const uuid = "Compendium.pf2e.feats-srd.Item.xyz";
+    expect(interactionFromControl({ action: null, save: null, dc: null, uuid }, "m1"))
+      .toEqual({ kind: "content-link", uuid });
   });
 
   it("maps a strike-damage button (success) to a non-critical strike-damage interaction", () => {

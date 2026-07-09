@@ -5,7 +5,8 @@ export type CardInteraction =
   | { kind: "damage"; messageId: string }
   | { kind: "save"; messageId: string; saveType: string; dc: number }
   | { kind: "effect"; uuid: string }
-  | { kind: "strike-damage"; messageId: string; critical: boolean };
+  | { kind: "strike-damage"; messageId: string; critical: boolean }
+  | { kind: "content-link"; uuid: string };
 
 /** Pure: given the attributes of the tapped control, produce the interaction.
  *  Disambiguates by which attributes are present. The caller's CONTROL_SELECTOR
@@ -16,6 +17,7 @@ export function interactionFromControl(
   messageId: string,
 ): CardInteraction | null {
   if (c.uuid && c.uuid.includes("spell-effects")) return { kind: "effect", uuid: c.uuid };
+  if (c.uuid) return { kind: "content-link", uuid: c.uuid };
   if (c.action === "spell-damage") return { kind: "damage", messageId };
   // Mirror PF2e (cards.ts): the damage button is data-outcome="success"; the
   // critical button is data-outcome="critical-success". Default anything non-success
