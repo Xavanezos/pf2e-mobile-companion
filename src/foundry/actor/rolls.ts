@@ -101,7 +101,7 @@ export function previewCheckTotal(actorId: string, target: RollTarget, opts: Che
 /** Roll with dialog-parity options. No options → the fast skipDialog path; any
  *  option → force PF2e's dialog and let the headless driver apply + resolve it. */
 export function rollTargetWithOptions(actorId: string, target: RollTarget, opts: CheckOptions): Promise<void> {
-  const empty = !opts.disabledSlugs?.length && !opts.custom?.length && !opts.rollTwice;
+  const empty = !opts.disabledSlugs?.length && !opts.custom?.length && opts.rollTwice === undefined;
   if (empty) return rollTarget(actorId, target);
   return guard(async () => {
     const stat = liveStatistic(actorId, target);
