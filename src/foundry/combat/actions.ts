@@ -91,7 +91,7 @@ export function rollInitiativeWith(
     if (actor?.update && actor.system?.initiative?.statistic !== statistic) {
       await actor.update({ "system.initiative.statistic": statistic });
     }
-    const hasOpts = !!(opts && (opts.disabledSlugs?.length || opts.custom?.length || opts.rollTwice !== undefined));
+    const hasOpts = !!(opts && (opts.disabledSlugs?.length || opts.enabledSlugs?.length || opts.custom?.length || opts.rollTwice !== undefined));
     if (!hasOpts) return void (await combat.rollInitiative([id], { skipDialog: true }));
     queueCheckOptions(opts!);
     try {

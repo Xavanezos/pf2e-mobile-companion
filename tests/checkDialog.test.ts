@@ -4,6 +4,7 @@ import {
   clearQueuedCheckOptions,
   onRenderCheckDialog,
   applyDisabledSlugsToCheck,
+  applyEnabledSlugsToCheck,
 } from "../src/foundry/actor/checkDialog";
 
 interface ModifierCtorArgs { label: string; modifier: number; type: string; }
@@ -154,6 +155,58 @@ describe("checkDialog", () => {
     applyDisabledSlugsToCheck({ modifiers: mods, calculateTotal: () => { calc++; } }, ["b"]);
     expect(mods.map((m) => m.ignored)).toEqual([false, true]);
     expect(calc).toBe(1);
+  });
+
+  it("applyEnabledSlugsToCheck un-ignores matching modifiers (by slug) and recomputes", () => {
+    const mods = [{ slug: "a", ignored: true }, { slug: "b", ignored: true }];
+    let calc = 0;
+    applyEnabledSlugsToCheck({ modifiers: mods, calculateTotal: () => { calc++; } }, ["b"]);
+    expect(mods.map((m) => m.ignored)).toEqual([true, false]);
+    expect(calc).toBe(1);
+  });
+
+  it("applies queued enabledSlugs to the check (un-ignoring a listed-but-disabled modifier) and recomputes", () => {
+    const checkModifiers = [
+      { slug: "ability", ignored: false },
+      { slug: "frightened", ignored: true },
+    ];
+    let calc = 0;
+    let resolved: boolean | null = null;
+    const dialog = {
+      check: { modifiers: checkModifiers, calculateTotal: () => { calc++; } },
+      resolve: (v: boolean) => { resolved = v; },
+      close: () => {},
+      element: { hide: () => {} },
+    };
+
+    queueCheckOptions({ enabledSlugs: ["frightened"] });
+    onRenderCheckDialog(dialog);
+
+    expect(checkModifiers.map((m) => m.ignored)).toEqual([false, false]);
+    expect(calc).toBe(1);
+    expect(resolved).toBe(true);
+  });
+
+  it("applies disabledSlugs and enabledSlugs together in one dialog pass, recalculating exactly once", () => {
+    const checkModifiers = [
+      { slug: "ability", ignored: false },
+      { slug: "frightened", ignored: true },
+    ];
+    let calc = 0;
+    let resolved: boolean | null = null;
+    const dialog = {
+      check: { modifiers: checkModifiers, calculateTotal: () => { calc++; } },
+      resolve: (v: boolean) => { resolved = v; },
+      close: () => {},
+      element: { hide: () => {} },
+    };
+
+    queueCheckOptions({ disabledSlugs: ["ability"], enabledSlugs: ["frightened"] });
+    onRenderCheckDialog(dialog);
+
+    expect(checkModifiers.map((m) => m.ignored)).toEqual([true, false]);
+    expect(calc).toBe(1);
+    expect(resolved).toBe(true);
   });
 
   it("is inert when nothing has ever been queued", () => {

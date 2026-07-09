@@ -83,9 +83,11 @@ export function previewCheckTotal(actorId: string, target: RollTarget, opts: Che
     const pf2e = (game as any)?.pf2e;
     if (!pf2e?.Modifier || !pf2e?.StatisticModifier) return null;
     const disabled = new Set(opts.disabledSlugs ?? []);
+    const enabled = new Set(opts.enabledSlugs ?? []);
     const mods = checkModifiers(liveStatistic(actorId, target)).map((m: any) => {
       const c = m.clone?.() ?? new pf2e.Modifier(m);
       if (disabled.has(c.slug ?? "")) c.ignored = true;
+      if (enabled.has(c.slug ?? "")) c.ignored = false;
       return c;
     });
     for (const c of opts.custom ?? []) {
@@ -101,7 +103,7 @@ export function previewCheckTotal(actorId: string, target: RollTarget, opts: Che
 /** Roll with dialog-parity options. No options → the fast skipDialog path; any
  *  option → force PF2e's dialog and let the headless driver apply + resolve it. */
 export function rollTargetWithOptions(actorId: string, target: RollTarget, opts: CheckOptions): Promise<void> {
-  const empty = !opts.disabledSlugs?.length && !opts.custom?.length && opts.rollTwice === undefined;
+  const empty = !opts.disabledSlugs?.length && !opts.enabledSlugs?.length && !opts.custom?.length && opts.rollTwice === undefined;
   if (empty) return rollTarget(actorId, target);
   return guard(async () => {
     const stat = liveStatistic(actorId, target);

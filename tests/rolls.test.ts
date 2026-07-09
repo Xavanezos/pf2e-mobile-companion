@@ -153,6 +153,17 @@ describe("check rows / preview / roll-with-options", () => {
     expect(acrobaticsModifiers.map((m) => m.ignored)).toEqual([false, false, true]); // untouched originals
   });
 
+  it("previewCheckTotal includes a previously-disabled row when enabled via enabledSlugs", () => {
+    checkRowsStub();
+    expect(previewCheckTotal("a", target, { enabledSlugs: ["frightened"] })).toBe(3); // dex 3 + prof 2 - frightened 2
+  });
+
+  it("previewCheckTotal clones modifiers for enabledSlugs too — the live modifiers' .ignored is unchanged afterward", () => {
+    const { acrobaticsModifiers } = checkRowsStub();
+    previewCheckTotal("a", target, { enabledSlugs: ["frightened"] });
+    expect(acrobaticsModifiers.map((m) => m.ignored)).toEqual([false, false, true]); // untouched originals
+  });
+
   it("rollTargetWithOptions with empty opts takes the fast skipDialog path and never queues", async () => {
     const { rollCalls } = checkRowsStub();
     await rollTargetWithOptions("a", target, {});
@@ -199,6 +210,12 @@ describe("check rows / preview / roll-with-options", () => {
       element: { hide: () => {} },
     });
     expect(secondResolved).toBe(false);
+  });
+
+  it("rollTargetWithOptions with enabledSlugs-only opts forces the dialog (skipDialog: false)", async () => {
+    const { rollCalls } = checkRowsStub();
+    await rollTargetWithOptions("a", target, { enabledSlugs: ["frightened"] });
+    expect(rollCalls).toEqual([{ stat: "skill:acrobatics", args: { skipDialog: false } }]);
   });
 
   it("rollTargetWithOptions still clears the queue and toasts when the forced-dialog roll rejects", async () => {

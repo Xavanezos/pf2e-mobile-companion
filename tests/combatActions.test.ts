@@ -142,6 +142,19 @@ describe("rollInitiativeWith", () => {
     expect(hasQueuedCheckOptions()).toBe(false); // cleared after
   });
 
+  it("with opts containing only enabledSlugs, forces the dialog and rolls with skipDialog: false, clearing the queue after", async () => {
+    const calls = stub({ currentStatistic: "perception" });
+    let queuedDuringRoll: boolean | null = null;
+    calls.setDuringRoll(() => { queuedDuringRoll = hasQueuedCheckOptions(); });
+
+    await rollInitiativeWith("hero", "c1", "athletics", { enabledSlugs: ["frightened"] });
+
+    expect(queuedDuringRoll).toBe(true);
+    expect(calls.rolled).toHaveLength(1);
+    expect(calls.rolled[0].options).toMatchObject({ skipDialog: false });
+    expect(hasQueuedCheckOptions()).toBe(false); // cleared after
+  });
+
   it("still clears the queue when the forced-dialog roll rejects", async () => {
     const calls = stub({ currentStatistic: "perception" });
     calls.setDuringRoll(null);

@@ -18,17 +18,22 @@ const FORTUNE_CHOICES: { value: Fortune; label: string }[] = [
   { value: "keep-lower", label: "Keep Lower" },
 ];
 
-function buildOptions(disabled: Set<string>, custom: CustomModifierInput[], fortune: Fortune): CheckOptions {
-  const opts: CheckOptions = { disabledSlugs: [...disabled], custom };
+function buildOptions(disabledSlugs: string[], enabledSlugs: string[], custom: CustomModifierInput[], fortune: Fortune): CheckOptions {
+  const opts: CheckOptions = { disabledSlugs, enabledSlugs, custom };
   if (fortune !== "normal") opts.rollTwice = fortune;
   return opts;
 }
 
 /** Skill/save/perception modifier sheet: same checkbox-row + live-total pattern as
  *  `StrikeAttackModal`, plus a custom-modifier mini-form and a fortune/misfortune
- *  segmented control (PF2e dialog parity). `computeTotal` is synchronous (a throwaway
- *  StatisticModifier over cloned modifiers), so the total is just recomputed inline on
- *  every render — no preview state needed. Source-agnostic: no Foundry imports here. */
+ *  segmented control (PF2e dialog parity). Symmetric toggling: each row's checkbox is
+ *  seeded from `row.enabled` (PF2e ships some modifiers listed-but-unchecked, e.g.
+ *  situational bonuses), and un-ticking an enabled row or ticking a disabled one is
+ *  diffed against that original state into `disabledSlugs`/`enabledSlugs` every render
+ *  — so both directions reach `checkDialog.ts`'s dialog driver, not just disabling.
+ *  `computeTotal` is synchronous (a throwaway StatisticModifier over cloned modifiers),
+ *  so the total is just recomputed inline on every render — no preview state needed.
+ *  Source-agnostic: no Foundry imports here. */
 export function CheckOptionsModal({ title, rows, initialTotal, computeTotal, onRoll, onClose }: {
   title: string;
   rows: CheckRowView[];
@@ -37,21 +42,24 @@ export function CheckOptionsModal({ title, rows, initialTotal, computeTotal, onR
   onRoll: (opts: CheckOptions) => void;
   onClose: () => void;
 }) {
-  const [disabled, setDisabled] = useState<Set<string>>(() => new Set());
+  const [checked, setChecked] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(rows.map((r) => [r.slug, r.enabled])),
+  );
   const [custom, setCustom] = useState<CustomModifierInput[]>([]);
   const [fortune, setFortune] = useState<Fortune>("normal");
   const [draftLabel, setDraftLabel] = useState("");
   const [draftValue, setDraftValue] = useState("");
   const [draftType, setDraftType] = useState<ModType>("untyped");
 
-  const opts = buildOptions(disabled, custom, fortune);
+  // Only slugs whose checkbox now disagrees with the row's original PF2e state
+  // need to ride along — ticking an already-enabled row is a no-op for the dialog.
+  const disabledSlugs = rows.filter((r) => r.enabled && !checked[r.slug]).map((r) => r.slug);
+  const enabledSlugs = rows.filter((r) => !r.enabled && checked[r.slug]).map((r) => r.slug);
+  const opts = buildOptions(disabledSlugs, enabledSlugs, custom, fortune);
   const total = computeTotal(opts) ?? initialTotal;
 
   const toggle = (slug: string) => {
-    const next = new Set(disabled);
-    if (next.has(slug)) next.delete(slug);
-    else next.add(slug);
-    setDisabled(next);
+    setChecked((c) => ({ ...c, [slug]: !c[slug] }));
   };
 
   const addCustom = () => {
@@ -67,21 +75,24 @@ export function CheckOptionsModal({ title, rows, initialTotal, computeTotal, onR
   return (
     <Modal title={title} onClose={onClose}>
       <div className="divide-y divide-zinc-800">
-        {rows.map((m, i) => (
-          <label
-            key={`${m.slug}-${i}`}
-            className={`flex cursor-pointer items-center gap-2 px-1 py-2 text-sm ${m.enabled ? "" : "opacity-40"}`}
-          >
-            <input
-              type="checkbox"
-              checked={!disabled.has(m.slug)}
-              onChange={() => toggle(m.slug)}
-              className="h-4 w-4 shrink-0 accent-indigo-500"
-            />
-            <span className="min-w-0 flex-1 truncate text-zinc-300">{m.label}</span>
-            <span className="font-semibold tabular-nums">{sign(m.value)}</span>
-          </label>
-        ))}
+        {rows.map((m, i) => {
+          const isChecked = checked[m.slug] ?? m.enabled;
+          return (
+            <label
+              key={`${m.slug}-${i}`}
+              className={`flex cursor-pointer items-center gap-2 px-1 py-2 text-sm ${isChecked ? "" : "opacity-40"}`}
+            >
+              <input
+                type="checkbox"
+                checked={isChecked}
+                onChange={() => toggle(m.slug)}
+                className="h-4 w-4 shrink-0 accent-indigo-500"
+              />
+              <span className="min-w-0 flex-1 truncate text-zinc-300">{m.label}</span>
+              <span className="font-semibold tabular-nums">{sign(m.value)}</span>
+            </label>
+          );
+        })}
         {custom.map((c, i) => (
           <div key={i} className="flex items-center gap-2 px-1 py-2 text-sm">
             <span className="min-w-0 flex-1 truncate text-zinc-300">{c.label}</span>

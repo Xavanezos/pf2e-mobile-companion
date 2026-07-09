@@ -31,6 +31,9 @@ interface CheckDialogLike {
 export interface CustomModifierInput { label: string; value: number; type: string; }
 export interface CheckOptions {
   disabledSlugs?: string[];
+  /** Slugs to un-ignore — the symmetric counterpart of `disabledSlugs`, for the
+   *  listed-but-disabled modifiers PF2e ships unchecked (e.g. situational bonuses). */
+  enabledSlugs?: string[];
   custom?: CustomModifierInput[];
   /** `null` means "no reroll" — mapped to PF2e's own `false` when applied to the dialog. */
   rollTwice?: "keep-higher" | "keep-lower" | null;
@@ -54,13 +57,28 @@ export function hasQueuedCheckOptions(): boolean {
   return pending !== null;
 }
 
-/** Mirror PF2e's dialog: set `.ignored` on a check's matching modifiers (by slug) and
- *  recompute the total. Applied to the real post-clone check by the dialog hook. */
-export function applyDisabledSlugsToCheck(check: CheckLike, disabledSlugs: Iterable<string>): void {
-  const disabled = new Set(disabledSlugs);
+/** Core `.ignored` setter shared by the disable/enable wrappers below. No recalculation —
+ *  callers that apply both a disabled and an enabled set (`onRenderCheckDialog`) call this
+ *  twice and recompute once, instead of recomputing after each set. */
+function setModifiersIgnored(check: CheckLike, slugs: Iterable<string>, ignored: boolean): void {
+  const set = new Set(slugs);
   for (const m of check.modifiers ?? []) {
-    if (disabled.has(m.slug ?? "")) m.ignored = true;
+    if (set.has(m.slug ?? "")) m.ignored = ignored;
   }
+}
+
+/** Mirror PF2e's dialog: set `.ignored = true` on a check's matching modifiers (by slug)
+ *  and recompute the total. Applied to the real post-clone check by the dialog hook. */
+export function applyDisabledSlugsToCheck(check: CheckLike, disabledSlugs: Iterable<string>): void {
+  setModifiersIgnored(check, disabledSlugs, true);
+  check.calculateTotal?.();
+}
+
+/** Symmetric counterpart of `applyDisabledSlugsToCheck`: set `.ignored = false` on a
+ *  check's matching, listed-but-disabled modifiers (by slug) and recompute. Applied to
+ *  the real post-clone check by the dialog hook. */
+export function applyEnabledSlugsToCheck(check: CheckLike, enabledSlugs: Iterable<string>): void {
+  setModifiersIgnored(check, enabledSlugs, false);
   check.calculateTotal?.();
 }
 
@@ -86,7 +104,13 @@ export function onRenderCheckDialog(app: CheckDialogLike): void {
   try {
     app.element?.hide?.(); // hide before close to avoid a flash
     if (app.check) {
-      if (opts.disabledSlugs?.length) applyDisabledSlugsToCheck(app.check, opts.disabledSlugs);
+      const hasDisabled = !!opts.disabledSlugs?.length;
+      const hasEnabled = !!opts.enabledSlugs?.length;
+      if (hasDisabled || hasEnabled) {
+        if (hasDisabled) setModifiersIgnored(app.check, opts.disabledSlugs!, true);
+        if (hasEnabled) setModifiersIgnored(app.check, opts.enabledSlugs!, false);
+        app.check.calculateTotal?.(); // one recompute for both sets, not one per set
+      }
       if (opts.custom?.length) pushCustomModifiers(app.check, opts.custom);
     }
     if (opts.rollTwice !== undefined && app.context) app.context.rollTwice = opts.rollTwice ?? false;
