@@ -2,6 +2,9 @@
  *  call (e.g. a player lacking turn-control permission) surfaces via Foundry's
  *  toast and never throws into React — same contract as `rolls.ts`/`hotbar.ts`. */
 
+import type { CheckOptions } from "../actor/checkDialog";
+import { queueCheckOptions, clearQueuedCheckOptions } from "../actor/checkDialog";
+
 interface LiveActor {
   system?: { initiative?: { statistic?: string } };
   update?(data: Record<string, unknown>): Promise<unknown>;
@@ -65,8 +68,20 @@ async function ensureCombatant(combat: LiveEncounter, actorId: string): Promise<
  *  dialog that the mobile takeover CSS-hides, so the roll would silently block.
  *  `combatantId: null` means the character hasn't joined the encounter yet (the
  *  UI has no combatant to hand it); `ensureCombatant` creates one from their token
- *  first, mirroring desktop's tracker/token-HUD "join combat" toggle. */
-export function rollInitiativeWith(actorId: string, combatantId: string | null, statistic: string): Promise<void> {
+ *  first, mirroring desktop's tracker/token-HUD "join combat" toggle.
+ *
+ *  `opts` carries modifier-sheet choices (Task 9's `CheckOptionsModal`) — same
+ *  dialog-parity mechanism as `rollTargetWithOptions` in `rolls.ts`: with no
+ *  options the fast `skipDialog: true` path is unchanged; with options queued,
+ *  the dialog is forced open and `checkDialog.ts`'s render hook applies them and
+ *  resolves it headlessly. The queue is one-shot and cleared in `finally` even if
+ *  the roll rejects, so a stale queue never leaks into the next unrelated check. */
+export function rollInitiativeWith(
+  actorId: string,
+  combatantId: string | null,
+  statistic: string,
+  opts?: CheckOptions,
+): Promise<void> {
   return guard(async () => {
     const combat = activeEncounter();
     if (!combat?.rollInitiative) throw new Error("no active encounter");
@@ -76,7 +91,14 @@ export function rollInitiativeWith(actorId: string, combatantId: string | null, 
     if (actor?.update && actor.system?.initiative?.statistic !== statistic) {
       await actor.update({ "system.initiative.statistic": statistic });
     }
-    await combat.rollInitiative([id], { skipDialog: true });
+    const hasOpts = !!(opts && (opts.disabledSlugs?.length || opts.custom?.length || opts.rollTwice !== undefined));
+    if (!hasOpts) return void (await combat.rollInitiative([id], { skipDialog: true }));
+    queueCheckOptions(opts!);
+    try {
+      await combat.rollInitiative([id], { skipDialog: false });
+    } finally {
+      clearQueuedCheckOptions();
+    }
   });
 }
 
