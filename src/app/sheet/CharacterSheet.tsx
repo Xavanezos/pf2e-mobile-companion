@@ -15,11 +15,12 @@ import { ProfsPanel } from "./ProfsPanel";
 import { BioPanel } from "./BioPanel";
 import { SpellsPanel } from "./SpellsPanel";
 import { BreakdownModal, type BreakdownRequest } from "./BreakdownModal";
+import { CheckOptionsModal } from "./CheckOptionsModal";
 import { DetailModal } from "./DetailModal";
 import { EffectActionsModal } from "./EffectActionsModal";
 import type { EffectView } from "../../foundry/actor/types";
 import { setHeroPoints, adjustCondition, toggleCondition, setHp, setTempHp, applyDamageTo, setInitiativeStatistic, setShieldHp, setEquipped, setInvested, removeEffect } from "../../foundry/actor/mutations";
-import { rollTarget } from "../../foundry/actor/rolls";
+import { readCheckRows, previewCheckTotal, rollTargetWithOptions } from "../../foundry/actor/rolls";
 import { hpAfterHeal, hpClamped } from "../../foundry/actor/hp";
 
 export function CharacterSheet({ actorId, onSwitch }: { actorId: string; onSwitch?: () => void }) {
@@ -119,11 +120,17 @@ export function CharacterSheet({ actorId, onSwitch }: { actorId: string; onSwitc
           onClose={() => setEquipItemId(null)}
         />
       )}
-      {breakdown && (
-        <BreakdownModal
-          req={breakdown}
+      {breakdown && !breakdown.roll && (
+        <BreakdownModal req={breakdown} onClose={() => setBreakdown(null)} />
+      )}
+      {breakdown?.roll && (
+        <CheckOptionsModal
+          title={breakdown.title}
+          rows={readCheckRows(actorId, breakdown.roll)}
+          initialTotal={breakdown.total}
+          computeTotal={(opts) => previewCheckTotal(actorId, breakdown.roll!, opts)}
+          onRoll={(opts) => void rollTargetWithOptions(actorId, breakdown.roll!, opts)}
           onClose={() => setBreakdown(null)}
-          onRoll={breakdown.roll ? () => rollTarget(actorId, breakdown.roll!) : undefined}
         />
       )}
       {detailItemId && <DetailModal actorId={actorId} itemId={detailItemId} onClose={() => setDetailItemId(null)} />}
