@@ -4,9 +4,11 @@ import { ActionGlyph } from "../parts/ActionGlyph";
 import { Chip } from "../parts/Chip";
 import { buildSpellDetail } from "../../../foundry/spells/view";
 import { enrichHtml } from "../../../foundry/enrich";
+import { contentLinkUuid } from "../../../foundry/contentLinks";
 import type { SpellDetailLike, SpellDetailView } from "../../../foundry/spells/types";
 import { findSpellEffectUuid } from "../../../foundry/spells/chatActions";
 import { SpellEffectModal } from "../../chat/SpellEffectModal";
+import { ContentLinkModal } from "../ContentLinkModal";
 
 function readSpell(actorId: string, spellId: string): SpellDetailView | null {
   const item = (game as any)?.actors?.get(actorId)?.items?.get(spellId);
@@ -28,15 +30,19 @@ export function SpellDetailModal({
   const [html, setHtml] = useState(detail?.descriptionHtml ?? "");
   const effectUuid = useMemo(() => findSpellEffectUuid(detail?.descriptionHtml), [detail?.descriptionHtml]);
   const [effectModalUuid, setEffectModalUuid] = useState<string | null>(null);
+  const [linkUuid, setLinkUuid] = useState<string | null>(null);
 
   // Tapping the spell-effect link inside the description opens the same popup as the
-  // chat card (parity); other content links fall through unchanged.
+  // chat card (parity); other content links open the generic info modal.
   const onDescriptionClick = (e: MouseEvent) => {
     const uuid = (e.target as Element).closest?.("a[data-uuid]")?.getAttribute("data-uuid");
     if (uuid && uuid.includes("spell-effects")) {
       e.preventDefault();
       setEffectModalUuid(uuid);
+      return;
     }
+    const generic = contentLinkUuid(e.target as Element);
+    if (generic) { e.preventDefault(); setLinkUuid(generic); }
   };
 
   useEffect(() => {
@@ -104,6 +110,7 @@ export function SpellDetailModal({
       {effectModalUuid && (
         <SpellEffectModal actorId={actorId} uuid={effectModalUuid} onClose={() => setEffectModalUuid(null)} />
       )}
+      {linkUuid && <ContentLinkModal uuid={linkUuid} onClose={() => setLinkUuid(null)} />}
     </Modal>
   );
 }

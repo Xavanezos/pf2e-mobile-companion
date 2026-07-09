@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Modal } from "./parts/Modal";
 import { ActionGlyph } from "./parts/ActionGlyph";
 import { Chip } from "./parts/Chip";
+import { ContentLinkModal } from "./ContentLinkModal";
 import { buildItemDetail } from "../../foundry/actor/view";
 import { enrichHtml } from "../../foundry/enrich";
+import { contentLinkUuid } from "../../foundry/contentLinks";
 import type { ItemDetailLike, ItemDetailView } from "../../foundry/actor/types";
 
 function readItem(actorId: string, itemId: string): ItemDetailView | null {
@@ -20,12 +22,18 @@ export function DetailModal({ actorId, itemId, onClose }: {
 }) {
   const detail = useMemo(() => readItem(actorId, itemId), [actorId, itemId]);
   const [html, setHtml] = useState(detail?.descriptionHtml ?? "");
+  const [linkUuid, setLinkUuid] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     if (detail?.descriptionHtml) enrichHtml(detail.descriptionHtml).then((h) => { if (alive) setHtml(h); });
     return () => { alive = false; };
   }, [detail?.descriptionHtml]);
+
+  const onDescriptionClick = (e: MouseEvent) => {
+    const uuid = contentLinkUuid(e.target as Element);
+    if (uuid) { e.preventDefault(); setLinkUuid(uuid); }
+  };
 
   if (!detail) {
     return <Modal title="Item" onClose={onClose}><div className="text-sm text-zinc-500">Item unavailable.</div></Modal>;
@@ -56,8 +64,9 @@ export function DetailModal({ actorId, itemId, onClose }: {
         </div>
       )}
       {html
-        ? <div className="text-sm leading-relaxed text-zinc-200 [&_a]:text-indigo-300 [&_h1]:font-bold [&_h2]:font-bold [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5" dangerouslySetInnerHTML={{ __html: html }} />
+        ? <div onClick={onDescriptionClick} className="text-sm leading-relaxed text-zinc-200 [&_a]:text-indigo-300 [&_h1]:font-bold [&_h2]:font-bold [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5" dangerouslySetInnerHTML={{ __html: html }} />
         : <div className="text-sm text-zinc-500">No description.</div>}
+      {linkUuid && <ContentLinkModal uuid={linkUuid} onClose={() => setLinkUuid(null)} />}
     </Modal>
   );
 }
