@@ -7,13 +7,9 @@ const ROOT_ID = `${MODULE_ID}-root`;
 const BODY_CLASS = "pf2e-mobile-active";
 const RELOAD_SENTINEL = "pf2e-mc-canvas-reload";
 
-export function isTakeoverActive(): boolean {
-  return document.body.classList.contains(BODY_CLASS);
-}
-
 /**
  * Ensure `core.noCanvas` is off, then hide stock UI and mount the app. If it
- * had to be flipped, persist the new value and reload once (guarded against a
+ * had to be flipped, persist `noCanvas: false` and reload once (guarded against a
  * loop); `mountFn` then runs after the reload, on the next `ready`.
  */
 export async function applyTakeover(

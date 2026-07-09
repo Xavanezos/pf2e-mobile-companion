@@ -11,7 +11,8 @@ interface LiveActor {
   // getActiveTokens(linked, document): `linked` already defaults to false (unlinked
   // tokens are returned too) — passed explicitly for clarity; `document: true` returns
   // TokenDocument (has `.parent` → the Scene) instead of the canvas PlaceableObject.
-  // Verified against the Foundry v13 API docs (foundryvtt.com/api/v13/.../Actor.html).
+  // Verified against the Foundry v14 API docs (foundryvtt.com/api/v14/.../Actor.html) —
+  // this module targets v14 (see public/module.json's compatibility.verified).
   getActiveTokens?(linked?: boolean, document?: boolean): { id?: string; parent?: { id?: string } | null }[];
 }
 
@@ -19,8 +20,8 @@ interface LiveEncounter {
   combatant?: { actor?: { id?: string } | null } | null;
   rollInitiative?(ids: string[], options?: Record<string, unknown>): Promise<unknown>;
   nextTurn?(): Promise<unknown>;
-  // Combatant's schema fields are actorId/tokenId/sceneId (Foundry v13 API docs,
-  // foundryvtt.com/api/v13/.../Combatant.html) — this is the same low-level call
+  // Combatant's schema fields are actorId/tokenId/sceneId (Foundry v14 API docs,
+  // foundryvtt.com/api/v14/.../Combatant.html) — this is the same low-level call
   // desktop's TokenDocument#toggleCombatant / TokenDocument.createCombatants make
   // when a player adds their own token to the tracker from the token HUD.
   createEmbeddedDocuments?(type: string, data: Record<string, unknown>[]): Promise<{ id?: string }[]>;
@@ -64,18 +65,23 @@ async function ensureCombatant(combat: LiveEncounter, actorId: string): Promise<
  *  `actor.initiative` to one statistic at build time (set on the sheet), so we
  *  set `system.initiative.statistic` first (exactly what the sheet's selector
  *  does) and only when it changes, then roll. `skipDialog: true` mirrors every
- *  other roll in the app (`rolls.ts`) — without it PF2e opens a CheckModifiers
- *  dialog that the mobile takeover CSS-hides, so the roll would silently block.
- *  `combatantId: null` means the character hasn't joined the encounter yet (the
- *  UI has no combatant to hand it); `ensureCombatant` creates one from their token
- *  first, mirroring desktop's tracker/token-HUD "join combat" toggle.
+ *  other roll in the app (`rolls.ts`) — it's a UX choice, not a workaround: the
+ *  fast path skips PF2e's own dialog because the breakdown/options sheet already
+ *  covers the same ground. `combatantId: null` means the character hasn't joined
+ *  the encounter yet (the UI has no combatant to hand it); `ensureCombatant`
+ *  creates one from their token first, mirroring desktop's tracker/token-HUD
+ *  "join combat" toggle.
  *
  *  `opts` carries modifier-sheet choices (Task 9's `CheckOptionsModal`) — same
  *  dialog-parity mechanism as `rollTargetWithOptions` in `rolls.ts`: with no
  *  options the fast `skipDialog: true` path is unchanged; with options queued,
- *  the dialog is forced open and `checkDialog.ts`'s render hook applies them and
- *  resolves it headlessly. The queue is one-shot and cleared in `finally` even if
- *  the roll rejects, so a stale queue never leaks into the next unrelated check. */
+ *  the dialog is deliberately forced open (`skipDialog: false`) so
+ *  `checkDialog.ts`'s render hook can apply them and resolve it headlessly — no
+ *  UI is shown either way. (Separately, popup surfacing landed in v1.2.0 so that
+ *  *other* native dialogs render over the takeover instead of being invisibly
+ *  stuck in hidden chrome; this forced path doesn't rely on or interact with
+ *  that fix.) The queue is one-shot and cleared in `finally` even if the roll
+ *  rejects, so a stale queue never leaks into the next unrelated check. */
 export function rollInitiativeWith(
   actorId: string,
   combatantId: string | null,

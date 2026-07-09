@@ -1,7 +1,9 @@
 /** Live PF2e statistic rolls. Thin glue over the system API, guarded so a
  *  rejected roll surfaces via Foundry's toast and never throws into React —
- *  same contract as `mutations.ts`. The modifier dialog is skipped
- *  (`skipDialog: true`); the breakdown popup already shows the math. */
+ *  same contract as `mutations.ts`. The fast path skips the modifier dialog
+ *  (`skipDialog: true`) since the breakdown popup already shows the math;
+ *  `rollTargetWithOptions` forces the dialog open (headlessly, see
+ *  `checkDialog.ts`) only when the caller has chosen options to apply. */
 
 import type { CheckOptions } from "./checkDialog";
 import { queueCheckOptions, clearQueuedCheckOptions } from "./checkDialog";

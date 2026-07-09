@@ -87,7 +87,10 @@ export function applyEnabledSlugsToCheck(check: CheckLike, enabledSlugs: Iterabl
  *  recalculates internally too — the explicit call here covers the headless case). */
 function pushCustomModifiers(check: CheckLike, custom: CustomModifierInput[]): void {
   const ModifierCtor = (game as unknown as { pf2e?: { Modifier?: new (args: Dict) => unknown } })?.pf2e?.Modifier;
-  if (!ModifierCtor) return;
+  if (!ModifierCtor) {
+    console.warn("[pf2e-mobile] game.pf2e.Modifier unavailable; dropping queued custom modifiers");
+    return;
+  }
   for (const c of custom) {
     check.push?.(new ModifierCtor({ label: c.label, modifier: c.value, type: c.type }));
   }
@@ -113,7 +116,10 @@ export function onRenderCheckDialog(app: CheckDialogLike): void {
       }
       if (opts.custom?.length) pushCustomModifiers(app.check, opts.custom);
     }
-    if (opts.rollTwice !== undefined && app.context) app.context.rollTwice = opts.rollTwice ?? false;
+    if (opts.rollTwice !== undefined) {
+      if (app.context) app.context.rollTwice = opts.rollTwice ?? false;
+      else console.warn("[pf2e-mobile] check dialog has no context; dropping queued rollTwice option");
+    }
     app.isResolved = true;
     app.resolve?.(true);
     app.close?.();

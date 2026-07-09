@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   queueCheckOptions,
   clearQueuedCheckOptions,
@@ -288,5 +288,39 @@ describe("checkDialog", () => {
     expect(pushed[0]).toMatchObject({ label: "Bardic Boost", modifier: 2, type: "circumstance" });
     expect(calcCount).toBeGreaterThanOrEqual(1);
     expect(resolved).toBe(true);
+  });
+
+  it("warns and drops queued custom modifiers when game.pf2e.Modifier is unavailable", () => {
+    (globalThis as { game?: unknown }).game = {}; // no pf2e namespace at all
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const dialog = {
+      check: { modifiers: [], push: () => 1, calculateTotal: () => {} },
+      resolve: () => {},
+      close: () => {},
+      element: { hide: () => {} },
+    };
+
+    queueCheckOptions({ custom: [{ label: "Bardic Boost", value: 2, type: "circumstance" }] });
+    onRenderCheckDialog(dialog);
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("[pf2e-mobile]"));
+    warn.mockRestore();
+  });
+
+  it("warns and skips the queued rollTwice option when the dialog has no context", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const dialog = {
+      check: { modifiers: [], calculateTotal: () => {} },
+      // no `context` property at all
+      resolve: () => {},
+      close: () => {},
+      element: { hide: () => {} },
+    };
+
+    queueCheckOptions({ rollTwice: "keep-higher" });
+    onRenderCheckDialog(dialog);
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("[pf2e-mobile]"));
+    warn.mockRestore();
   });
 });
