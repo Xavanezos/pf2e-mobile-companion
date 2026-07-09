@@ -19,7 +19,7 @@ export function buildEncounterView(
     if (c.hidden && !ctx.isGM) continue; // players never see GM-hidden combatants
 
     const canSeeName = ctx.isGM || c.playersCanSeeName !== false;
-    const isMine = !!c.actor && c.actor.id === ctx.characterActorId;
+    const isMine = !!ctx.characterActorId && (c.actor?.id ?? c.actorId ?? null) === ctx.characterActorId;
     const canSeeHp = ctx.isGM || c.actor?.hasPlayerOwner === true;
     const hpRaw = c.actor?.system?.attributes?.hp;
     const hp =
@@ -48,5 +48,6 @@ export function buildEncounterView(
     myCombatantId,
     canRollInitiative: !!mine && mine.initiative == null,
     isMyTurn: !!mine && mine.isCurrent,
+    canJoin: !!ctx.characterActorId && myCombatantId == null,
   };
 }

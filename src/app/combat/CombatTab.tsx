@@ -7,8 +7,10 @@ import { InitiativePickerModal } from "./InitiativePickerModal";
 
 /** The Combat tab — a live, player-facing initiative tracker mirroring what the
  *  stock encounter tracker shows a player. Footer gives the two player actions:
- *  Roll Initiative (opens a skill picker → rolls the chosen statistic) and End My
- *  Turn (enabled only on your turn; attempts nextTurn(), Foundry permission-checks). */
+ *  Roll Initiative (opens a skill picker → rolls the chosen statistic — shown both
+ *  when my combatant exists and hasn't rolled yet, and when I could join the active
+ *  encounter and don't have a combatant yet) and End My Turn (enabled only on your
+ *  turn; attempts nextTurn(), Foundry permission-checks). */
 export function CombatTab() {
   const actorId = useAppStore((s) => s.actorId);
   const encounter = useEncounter(actorId);
@@ -42,9 +44,9 @@ export function CombatTab() {
         )}
       </div>
 
-      {encounter.myCombatantId && (
+      {(encounter.myCombatantId || encounter.canJoin) && (
         <footer className="flex shrink-0 gap-2 border-t border-zinc-800 bg-zinc-900 px-3 py-2">
-          {encounter.canRollInitiative ? (
+          {encounter.canRollInitiative || encounter.canJoin ? (
             <button
               onClick={() => setShowInitiativePicker(true)}
               className="flex-1 rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white"
@@ -65,7 +67,7 @@ export function CombatTab() {
         </footer>
       )}
 
-      {showInitiativePicker && actorId && encounter.myCombatantId && (
+      {showInitiativePicker && actorId && (
         <InitiativePickerModal
           actorId={actorId}
           combatantId={encounter.myCombatantId}

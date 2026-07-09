@@ -18,10 +18,12 @@ function readPicker(actorId: string): { options: InitiativeOption[]; current: st
 /** Tap "Roll Initiative" → choose which statistic to roll. PF2e rolls initiative
  *  with one configured statistic at a time (set on the sheet); picking here sets
  *  it and rolls (via `rollInitiativeWith`, which skips the hidden Foundry dialog).
+ *  `combatantId` is null when the character isn't in the encounter yet —
+ *  `rollInitiativeWith` auto-creates the combatant in that case (Task 4).
  *  The PF2e check card posts to the chat feed; the modal closes on choice. */
 export function InitiativePickerModal({ actorId, combatantId, onClose }: {
   actorId: string;
-  combatantId: string;
+  combatantId: string | null;
   onClose: () => void;
 }) {
   const picker = readPicker(actorId);

@@ -106,4 +106,29 @@ describe("buildEncounterView", () => {
     expect(view.canRollInitiative).toBe(false);
     expect(view.isMyTurn).toBe(false);
   });
+
+  it("matches via actorId when actor is null (unlinked/temp combatant)", () => {
+    const turns = [combatant({ id: "c1", actor: null, actorId: "hero" })];
+    const view = buildEncounterView(encounter(turns), PLAYER);
+    expect(view.combatants[0].isMine).toBe(true);
+    expect(view.myCombatantId).toBe("c1");
+  });
+
+  it("canJoin is true when the encounter is active but the character has no combatant yet", () => {
+    const turns = [combatant({ id: "c1", actor: { id: "foe" } })];
+    const view = buildEncounterView(encounter(turns), PLAYER);
+    expect(view.canJoin).toBe(true);
+  });
+
+  it("canJoin is false when the character already has a combatant", () => {
+    const turns = [combatant({ id: "c1", actor: { id: "hero" } })];
+    const view = buildEncounterView(encounter(turns), PLAYER);
+    expect(view.canJoin).toBe(false);
+  });
+
+  it("canJoin is false when there is no active character (characterActorId null)", () => {
+    const turns = [combatant({ id: "c1", actor: { id: "foe" } })];
+    const view = buildEncounterView(encounter(turns), GM);
+    expect(view.canJoin).toBe(false);
+  });
 });

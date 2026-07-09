@@ -21,6 +21,7 @@ export interface EncounterView {
   myCombatantId: string | null; // the active character's combatant, if present
   canRollInitiative: boolean;   // mine exists && initiative == null
   isMyTurn: boolean;            // current combatant is the active character
+  canJoin: boolean;             // active encounter the character could join (no combatant yet)
 }
 
 /** Viewer context the mapper needs to apply visibility rules. */
@@ -39,6 +40,7 @@ export interface CombatantLike {
   playersCanSeeName?: boolean;  // PF2e getter on the live combatant
   img?: string | null;          // Foundry Combatant#img fallback
   token?: { texture?: { src?: string | null } } | null;
+  actorId?: string | null;      // fallback actor ref when `actor` isn't resolvable (e.g. unlinked)
   actor?: {
     id: string;
     img?: string | null;
