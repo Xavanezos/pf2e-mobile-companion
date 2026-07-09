@@ -49,6 +49,11 @@ export function clearQueuedCheckOptions(): void {
   pending = null;
 }
 
+/** Non-consuming peek at whether options are queued (for tests and telemetry). */
+export function hasQueuedCheckOptions(): boolean {
+  return pending !== null;
+}
+
 /** Mirror PF2e's dialog: set `.ignored` on a check's matching modifiers (by slug) and
  *  recompute the total. Applied to the real post-clone check by the dialog hook. */
 export function applyDisabledSlugsToCheck(check: CheckLike, disabledSlugs: Iterable<string>): void {

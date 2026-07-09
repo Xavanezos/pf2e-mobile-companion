@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { rollInitiativeWith, endTurn } from "../src/foundry/combat/actions";
-import { onRenderCheckDialog } from "../src/foundry/actor/checkDialog";
+import { onRenderCheckDialog, hasQueuedCheckOptions } from "../src/foundry/actor/checkDialog";
 
 /** Stub the Foundry globals. `currentStatistic` is the actor's existing initiative
  *  statistic; `currentActorId` sets whose turn it is (omit → no current combatant);
@@ -132,14 +132,14 @@ describe("rollInitiativeWith", () => {
   it("with opts containing a disabled slug, forces the dialog: queues the options during the roll, clears them after, and rolls with skipDialog: false", async () => {
     const calls = stub({ currentStatistic: "perception" });
     let queuedDuringRoll: boolean | null = null;
-    calls.setDuringRoll(() => { queuedDuringRoll = isQueued(); });
+    calls.setDuringRoll(() => { queuedDuringRoll = hasQueuedCheckOptions(); });
 
     await rollInitiativeWith("hero", "c1", "athletics", { disabledSlugs: ["dex"] });
 
     expect(queuedDuringRoll).toBe(true);
     expect(calls.rolled).toHaveLength(1);
     expect(calls.rolled[0].options).toMatchObject({ skipDialog: false });
-    expect(isQueued()).toBe(false); // cleared after
+    expect(hasQueuedCheckOptions()).toBe(false); // cleared after
   });
 
   it("still clears the queue when the forced-dialog roll rejects", async () => {
@@ -151,7 +151,7 @@ describe("rollInitiativeWith", () => {
     await expect(rollInitiativeWith("hero", "c1", "athletics", { custom: [{ label: "Boost", value: 1, type: "circumstance" }] }))
       .resolves.toBeUndefined();
     expect(calls.errored).toBe(1);
-    expect(isQueued()).toBe(false); // cleared even though the roll rejected
+    expect(hasQueuedCheckOptions()).toBe(false); // cleared even though the roll rejected
   });
 
   it("with rollTwice explicitly null still forces the dialog (not the fast path)", async () => {
