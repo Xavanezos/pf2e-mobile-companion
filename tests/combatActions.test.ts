@@ -4,24 +4,40 @@ import { rollInitiativeWith, endTurn } from "../src/foundry/combat/actions";
 /** Stub the Foundry globals. `currentStatistic` is the actor's existing initiative
  *  statistic; `currentActorId` sets whose turn it is (omit → no current combatant);
  *  `rejectNext` makes nextTurn() reject (a permission failure); `noCombat` makes
- *  game.combat null. */
-function stub(opts: { currentActorId?: string | null; rejectNext?: boolean; noCombat?: boolean; currentStatistic?: string } = {}) {
+ *  game.combat null. `activeTokens`, when set, stubs `actor.getActiveTokens` (used by
+ *  the `combatantId: null` join-encounter path); `createdCombatants`, when set, stubs
+ *  `combat.createEmbeddedDocuments`'s resolved value. */
+function stub(opts: {
+  currentActorId?: string | null;
+  rejectNext?: boolean;
+  noCombat?: boolean;
+  currentStatistic?: string;
+  activeTokens?: Array<{ id?: string; parent?: { id?: string } | null }>;
+  createdCombatants?: Array<{ id?: string }>;
+} = {}) {
   const calls = {
     rolled: [] as Array<{ ids: string[]; options: Record<string, unknown> }>,
     next: 0,
     updates: [] as Record<string, unknown>[],
+    created: [] as Array<{ type: string; data: Record<string, unknown>[] }>,
+    warned: 0,
   };
   const actor = {
     system: { initiative: { statistic: opts.currentStatistic ?? "perception" } },
     update: (data: Record<string, unknown>) => { calls.updates.push(data); return Promise.resolve(true); },
+    getActiveTokens: (_linked?: boolean, _document?: boolean) => opts.activeTokens ?? [],
   };
   const combat = {
     combatant: "currentActorId" in opts ? { actor: { id: opts.currentActorId } } : null,
     rollInitiative: (ids: string[], options: Record<string, unknown>) => { calls.rolled.push({ ids, options }); return Promise.resolve(true); },
     nextTurn: () => { calls.next += 1; return opts.rejectNext ? Promise.reject(new Error("no permission")) : Promise.resolve(true); },
+    createEmbeddedDocuments: (type: string, data: Record<string, unknown>[]) => {
+      calls.created.push({ type, data });
+      return Promise.resolve(opts.createdCombatants ?? []);
+    },
   };
   (globalThis as { game?: unknown }).game = { combat: opts.noCombat ? null : combat, actors: { get: () => actor } };
-  (globalThis as { ui?: unknown }).ui = { notifications: { error: () => {} } };
+  (globalThis as { ui?: unknown }).ui = { notifications: { error: () => {}, warn: () => { calls.warned += 1; } } };
   return calls;
 }
 
@@ -46,6 +62,29 @@ describe("rollInitiativeWith", () => {
   it("never throws when there is no active encounter", async () => {
     stub({ noCombat: true });
     await expect(rollInitiativeWith("hero", "c1", "perception")).resolves.toBeUndefined();
+  });
+
+  it("creates the combatant from the character's token when joining with combatantId: null", async () => {
+    const calls = stub({
+      currentStatistic: "perception",
+      activeTokens: [{ id: "tok1", parent: { id: "scene1" } }],
+      createdCombatants: [{ id: "c9" }],
+    });
+    await rollInitiativeWith("hero", null, "perception");
+    expect(calls.created).toHaveLength(1);
+    expect(calls.created[0].type).toBe("Combatant");
+    expect(calls.created[0].data).toEqual([{ actorId: "hero", tokenId: "tok1", sceneId: "scene1" }]);
+    expect(calls.rolled).toHaveLength(1);
+    expect(calls.rolled[0].ids).toEqual(["c9"]);
+    expect(calls.rolled[0].options).toMatchObject({ skipDialog: true });
+  });
+
+  it("toasts and never rolls when the character has no token on the scene", async () => {
+    const calls = stub({ currentStatistic: "perception", activeTokens: [] });
+    await expect(rollInitiativeWith("hero", null, "perception")).resolves.toBeUndefined();
+    expect(calls.warned).toBe(1);
+    expect(calls.created).toHaveLength(0);
+    expect(calls.rolled).toHaveLength(0);
   });
 });
 

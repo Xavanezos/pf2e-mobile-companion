@@ -5,12 +5,22 @@
 interface LiveActor {
   system?: { initiative?: { statistic?: string } };
   update?(data: Record<string, unknown>): Promise<unknown>;
+  // getActiveTokens(linked, document): `linked` already defaults to false (unlinked
+  // tokens are returned too) — passed explicitly for clarity; `document: true` returns
+  // TokenDocument (has `.parent` → the Scene) instead of the canvas PlaceableObject.
+  // Verified against the Foundry v13 API docs (foundryvtt.com/api/v13/.../Actor.html).
+  getActiveTokens?(linked?: boolean, document?: boolean): { id?: string; parent?: { id?: string } | null }[];
 }
 
 interface LiveEncounter {
   combatant?: { actor?: { id?: string } | null } | null;
   rollInitiative?(ids: string[], options?: Record<string, unknown>): Promise<unknown>;
   nextTurn?(): Promise<unknown>;
+  // Combatant's schema fields are actorId/tokenId/sceneId (Foundry v13 API docs,
+  // foundryvtt.com/api/v13/.../Combatant.html) — this is the same low-level call
+  // desktop's TokenDocument#toggleCombatant / TokenDocument.createCombatants make
+  // when a player adds their own token to the tracker from the token HUD.
+  createEmbeddedDocuments?(type: string, data: Record<string, unknown>[]): Promise<{ id?: string }[]>;
 }
 
 function activeEncounter(): LiveEncounter | undefined {
@@ -26,21 +36,42 @@ async function guard(run: () => Promise<unknown>): Promise<void> {
   }
 }
 
+/** Create this character's combatant in the active encounter from their token on
+ *  the viewed scene — what desktop's tracker/sheet does implicitly. Null when the
+ *  character has no token there (toast, caller aborts). */
+async function ensureCombatant(combat: LiveEncounter, actorId: string): Promise<string | null> {
+  const actor = (game as any)?.actors?.get(actorId) as LiveActor | undefined;
+  const token = actor?.getActiveTokens?.(false, true)?.[0];
+  if (!token?.id) {
+    (ui as any)?.notifications?.warn?.("Your character has no token on this scene.");
+    return null;
+  }
+  const created = await combat.createEmbeddedDocuments?.("Combatant", [
+    { actorId, tokenId: token.id, sceneId: token.parent?.id },
+  ]);
+  return created?.[0]?.id ?? null;
+}
+
 /** Roll a combatant's initiative using the chosen statistic. PF2e locks
  *  `actor.initiative` to one statistic at build time (set on the sheet), so we
  *  set `system.initiative.statistic` first (exactly what the sheet's selector
  *  does) and only when it changes, then roll. `skipDialog: true` mirrors every
  *  other roll in the app (`rolls.ts`) — without it PF2e opens a CheckModifiers
- *  dialog that the mobile takeover CSS-hides, so the roll would silently block. */
-export function rollInitiativeWith(actorId: string, combatantId: string, statistic: string): Promise<void> {
+ *  dialog that the mobile takeover CSS-hides, so the roll would silently block.
+ *  `combatantId: null` means the character hasn't joined the encounter yet (the
+ *  UI has no combatant to hand it); `ensureCombatant` creates one from their token
+ *  first, mirroring desktop's tracker/token-HUD "join combat" toggle. */
+export function rollInitiativeWith(actorId: string, combatantId: string | null, statistic: string): Promise<void> {
   return guard(async () => {
     const combat = activeEncounter();
     if (!combat?.rollInitiative) throw new Error("no active encounter");
+    const id = combatantId ?? (await ensureCombatant(combat, actorId));
+    if (!id) return; // no token on the scene — already toasted
     const actor = (game as any)?.actors?.get(actorId) as LiveActor | undefined;
     if (actor?.update && actor.system?.initiative?.statistic !== statistic) {
       await actor.update({ "system.initiative.statistic": statistic });
     }
-    await combat.rollInitiative([combatantId], { skipDialog: true });
+    await combat.rollInitiative([id], { skipDialog: true });
   });
 }
 
