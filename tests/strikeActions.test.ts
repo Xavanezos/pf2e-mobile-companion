@@ -6,10 +6,9 @@ import {
   runAuxiliaryAction,
   previewStrikeDamage,
   previewStrikeAttack,
-  applyDisabledSlugsToCheck,
-  onRenderCheckDialog,
   setStrikeAmmo,
 } from "../src/foundry/actor/strikeActions";
+import { applyDisabledSlugsToCheck, onRenderCheckDialog } from "../src/foundry/actor/checkDialog";
 
 interface Call { method: string; args: unknown[]; }
 

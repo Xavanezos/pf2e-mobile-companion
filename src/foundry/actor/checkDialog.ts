@@ -1,0 +1,107 @@
+/** Headless driver for PF2e's `CheckModifiersDialog` — the modifier-toggle dialog behind
+ *  every check (strikes, skills, saves, perception, initiative…). PF2e itself only lets a
+ *  user toggle modifiers, add a custom one, or pick fortune/misfortune through that dialog's
+ *  own UI; there is no headless API. So instead of suppressing the dialog we let it render
+ *  and drive it ourselves — a caller queues the desired `CheckOptions` and FORCES the dialog
+ *  open (see `strikeActions.ts`'s `showDialogEvent`), and the `renderCheckModifiersDialog`
+ *  hook below applies them to the real, post-clone check and resolves the dialog without
+ *  showing any UI. This mechanism is proven live for strike attacks; this module generalizes
+ *  it so skill/save/perception/initiative rolls can drive the same dialog. */
+
+type Dict = Record<string, unknown>;
+
+interface CheckModifierLike { slug?: string; ignored?: boolean; }
+interface CheckLike {
+  modifiers?: CheckModifierLike[];
+  calculateTotal?: () => void;
+  push?: (modifier: unknown) => number;
+}
+/** Mirrors PF2e's `CheckCheckContext["rollTwice"]`: fortune, misfortune, or none. */
+type RollTwiceOption = "keep-higher" | "keep-lower" | false;
+interface CheckDialogContextLike { rollTwice?: RollTwiceOption; }
+interface CheckDialogLike {
+  check?: CheckLike;
+  context?: CheckDialogContextLike;
+  resolve?: (value: boolean) => void;
+  close?: (opts?: Dict) => unknown;
+  isResolved?: boolean;
+  element?: { hide?: () => void };
+}
+
+export interface CustomModifierInput { label: string; value: number; type: string; }
+export interface CheckOptions {
+  disabledSlugs?: string[];
+  custom?: CustomModifierInput[];
+  /** `null` means "no reroll" — mapped to PF2e's own `false` when applied to the dialog. */
+  rollTwice?: "keep-higher" | "keep-lower" | null;
+}
+
+let pending: CheckOptions | null = null;
+
+/** Queue the options the next forced-open check dialog should apply. One-shot: consumed
+ *  by the very next `renderCheckModifiersDialog`, so callers should also clear it in a
+ *  `finally` around the roll in case the dialog never renders (e.g. the roll throws first). */
+export function queueCheckOptions(opts: CheckOptions): void {
+  pending = opts;
+}
+
+export function clearQueuedCheckOptions(): void {
+  pending = null;
+}
+
+/** Mirror PF2e's dialog: set `.ignored` on a check's matching modifiers (by slug) and
+ *  recompute the total. Applied to the real post-clone check by the dialog hook. */
+export function applyDisabledSlugsToCheck(check: CheckLike, disabledSlugs: Iterable<string>): void {
+  const disabled = new Set(disabledSlugs);
+  for (const m of check.modifiers ?? []) {
+    if (disabled.has(m.slug ?? "")) m.ignored = true;
+  }
+  check.calculateTotal?.();
+}
+
+/** Mirror PF2e's "add modifier" control: build a `game.pf2e.Modifier` per queued custom
+ *  input and push it onto the check, then recompute (the real `StatisticModifier#push`
+ *  recalculates internally too — the explicit call here covers the headless case). */
+function pushCustomModifiers(check: CheckLike, custom: CustomModifierInput[]): void {
+  const ModifierCtor = (game as unknown as { pf2e?: { Modifier?: new (args: Dict) => unknown } })?.pf2e?.Modifier;
+  if (!ModifierCtor) return;
+  for (const c of custom) {
+    check.push?.(new ModifierCtor({ label: c.label, modifier: c.value, type: c.type }));
+  }
+  check.calculateTotal?.();
+}
+
+/** `renderCheckModifiersDialog` handler. If a caller queued `CheckOptions`, apply them to
+ *  the (post-clone) check/context and resolve the dialog headlessly — no UI is shown.
+ *  Inert (leaves the dialog untouched) for any other check and on desktop. */
+export function onRenderCheckDialog(app: CheckDialogLike): void {
+  const opts = pending;
+  if (!opts) return;
+  pending = null; // one-shot: consume the queue
+  try {
+    app.element?.hide?.(); // hide before close to avoid a flash
+    if (app.check) {
+      if (opts.disabledSlugs?.length) applyDisabledSlugsToCheck(app.check, opts.disabledSlugs);
+      if (opts.custom?.length) pushCustomModifiers(app.check, opts.custom);
+    }
+    if (opts.rollTwice !== undefined && app.context) app.context.rollTwice = opts.rollTwice ?? false;
+    app.isResolved = true;
+    app.resolve?.(true);
+    app.close?.();
+  } catch (err) {
+    console.error("[pf2e-mobile] check dialog drive failed", err);
+    app.resolve?.(true); // never hang the roll
+  }
+}
+
+let dialogHookInstalled = false;
+/** Register the dialog interceptor once. Inert unless a caller queues `CheckOptions`, so
+ *  it is a no-op for every other check and entirely on desktop. Call at startup. */
+export function installCheckDialogHook(): void {
+  if (dialogHookInstalled) return;
+  dialogHookInstalled = true;
+  (Hooks as unknown as { on?: (n: string, fn: (app: CheckDialogLike) => void) => void })?.on?.(
+    "renderCheckModifiersDialog",
+    onRenderCheckDialog,
+  );
+}

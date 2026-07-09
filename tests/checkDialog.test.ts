@@ -1,0 +1,169 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import {
+  queueCheckOptions,
+  clearQueuedCheckOptions,
+  onRenderCheckDialog,
+  applyDisabledSlugsToCheck,
+} from "../src/foundry/actor/checkDialog";
+
+interface ModifierCtorArgs { label: string; modifier: number; type: string; }
+
+/** Stubbed `game.pf2e.Modifier` — records the args it was constructed with so tests can
+ *  assert the exact shape our code builds, without depending on the real PF2e class. */
+function installFakeModifierCtor(): ModifierCtorArgs[] {
+  const ctorCalls: ModifierCtorArgs[] = [];
+  class FakeModifier {
+    label: string;
+    modifier: number;
+    type: string;
+    constructor(args: ModifierCtorArgs) {
+      this.label = args.label;
+      this.modifier = args.modifier;
+      this.type = args.type;
+      ctorCalls.push(args);
+    }
+  }
+  (globalThis as { game?: unknown }).game = { pf2e: { Modifier: FakeModifier } };
+  return ctorCalls;
+}
+
+describe("checkDialog", () => {
+  beforeEach(() => {
+    clearQueuedCheckOptions();
+    (globalThis as { game?: unknown }).game = { pf2e: { Modifier: class {} } };
+  });
+
+  it("applies queued disabledSlugs to the check, recomputes, and resolves/closes the dialog headlessly", () => {
+    const checkModifiers = [
+      { slug: "ability", ignored: false },
+      { slug: "frightened", ignored: false },
+    ];
+    let calc = 0;
+    let resolved: boolean | null = null;
+    const closed: boolean[] = [];
+    const hidden: boolean[] = [];
+    const dialog = {
+      check: { modifiers: checkModifiers, calculateTotal: () => { calc++; } },
+      resolve: (v: boolean) => { resolved = v; },
+      close: () => { closed.push(true); },
+      element: { hide: () => { hidden.push(true); } },
+    };
+
+    queueCheckOptions({ disabledSlugs: ["frightened"] });
+    onRenderCheckDialog(dialog);
+
+    expect(checkModifiers.map((m) => m.ignored)).toEqual([false, true]);
+    expect(calc).toBe(1);
+    expect(hidden).toEqual([true]);
+    expect(resolved).toBe(true);
+    expect(closed).toEqual([true]);
+  });
+
+  it("pushes queued custom modifiers via game.pf2e.Modifier and recalculates", () => {
+    const ctorCalls = installFakeModifierCtor();
+    const pushed: unknown[] = [];
+    let calc = 0;
+    let resolved: boolean | null = null;
+    const dialog = {
+      check: {
+        modifiers: [],
+        push: (m: unknown) => { pushed.push(m); return 1; },
+        calculateTotal: () => { calc++; },
+      },
+      resolve: (v: boolean) => { resolved = v; },
+      close: () => {},
+      element: { hide: () => {} },
+    };
+
+    queueCheckOptions({ custom: [{ label: "Bardic Boost", value: 2, type: "circumstance" }] });
+    onRenderCheckDialog(dialog);
+
+    expect(ctorCalls).toEqual([{ label: "Bardic Boost", modifier: 2, type: "circumstance" }]);
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toMatchObject({ label: "Bardic Boost", modifier: 2, type: "circumstance" });
+    expect(calc).toBe(1);
+    expect(resolved).toBe(true);
+  });
+
+  it("sets context.rollTwice from the queued option", () => {
+    const context: { rollTwice?: "keep-higher" | "keep-lower" | false } = {};
+    let resolved: boolean | null = null;
+    const dialog = {
+      check: { modifiers: [], calculateTotal: () => {} },
+      context,
+      resolve: (v: boolean) => { resolved = v; },
+      close: () => {},
+      element: { hide: () => {} },
+    };
+
+    queueCheckOptions({ rollTwice: "keep-higher" });
+    onRenderCheckDialog(dialog);
+
+    expect(context.rollTwice).toBe("keep-higher");
+    expect(resolved).toBe(true);
+  });
+
+  it("is one-shot: consumes the queue on the first dialog render, leaving the second untouched", () => {
+    const firstModifiers = [{ slug: "ability", ignored: false }];
+    let firstResolved = false;
+    const firstDialog = {
+      check: { modifiers: firstModifiers, calculateTotal: () => {} },
+      resolve: () => { firstResolved = true; },
+      close: () => {},
+      element: { hide: () => {} },
+    };
+    queueCheckOptions({ disabledSlugs: ["ability"] });
+    onRenderCheckDialog(firstDialog);
+    expect(firstResolved).toBe(true);
+
+    const secondModifiers = [{ slug: "ability", ignored: false }];
+    let secondResolved = false;
+    const secondDialog = {
+      check: { modifiers: secondModifiers, calculateTotal: () => {} },
+      resolve: () => { secondResolved = true; },
+      close: () => {},
+      element: { hide: () => {} },
+    };
+    onRenderCheckDialog(secondDialog); // nothing queued this time
+    expect(secondModifiers[0].ignored).toBe(false); // untouched
+    expect(secondResolved).toBe(false); // left for the real dialog
+  });
+
+  it("never hangs when applying the queued options throws — resolve(true) is still called", () => {
+    let resolved: boolean | null = null;
+    let closed = false;
+    const dialog = {
+      check: {
+        modifiers: [{ slug: "ability", ignored: false }],
+        calculateTotal: () => { throw new Error("boom"); },
+      },
+      resolve: (v: boolean) => { resolved = v; },
+      close: () => { closed = true; },
+      element: { hide: () => {} },
+    };
+
+    queueCheckOptions({ disabledSlugs: ["ability"] });
+    expect(() => onRenderCheckDialog(dialog)).not.toThrow();
+    expect(resolved).toBe(true); // the roll must proceed, never hang
+    expect(closed).toBe(false); // the throw happened before close() — resolve(true) alone unblocks the roll
+  });
+
+  it("applyDisabledSlugsToCheck disables matching modifiers (by slug) and recomputes", () => {
+    const mods = [{ slug: "a", ignored: false }, { slug: "b", ignored: false }];
+    let calc = 0;
+    applyDisabledSlugsToCheck({ modifiers: mods, calculateTotal: () => { calc++; } }, ["b"]);
+    expect(mods.map((m) => m.ignored)).toEqual([false, true]);
+    expect(calc).toBe(1);
+  });
+
+  it("is inert when nothing has ever been queued", () => {
+    const checkModifiers = [{ slug: "ability", ignored: false }];
+    let resolved = false;
+    onRenderCheckDialog({
+      check: { modifiers: checkModifiers, calculateTotal: () => {} },
+      resolve: () => { resolved = true; },
+    });
+    expect(checkModifiers[0].ignored).toBe(false);
+    expect(resolved).toBe(false);
+  });
+});

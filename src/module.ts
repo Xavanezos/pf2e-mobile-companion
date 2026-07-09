@@ -2,7 +2,7 @@ import {
   registerSettings, isMobileActive, getDefaultTab, getFontScale, applyFontScale,
 } from "./foundry/settings";
 import { applyTakeover } from "./foundry/takeover";
-import { installStrikeRollDialogHook } from "./foundry/actor/strikeActions";
+import { installCheckDialogHook } from "./foundry/actor/checkDialog";
 
 const MODULE_ID = "pf2e-mobile-companion";
 
@@ -19,7 +19,7 @@ Hooks.once("ready", async () => {
     return;
   }
   console.log(`${MODULE_ID} | mobile mode — taking over`);
-  installStrikeRollDialogHook();
+  installCheckDialogHook();
   await installReactRefreshPreamble();
   await applyTakeover(mountApp);
 });

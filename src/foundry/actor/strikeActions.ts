@@ -8,6 +8,7 @@
  *  exactly how PF2e's own sheet resolves a strike from a clicked button. */
 
 import type { StrikeAttackPreview } from "./types";
+import { queueCheckOptions, clearQueuedCheckOptions } from "./checkDialog";
 
 type Dict = Record<string, unknown>;
 
@@ -65,60 +66,8 @@ function showDialogEvent(setting: "showCheckDialogs"): Dict {
 // rebuilt away and the rolled total ignores it. PF2e itself only toggles modifiers through
 // its `CheckModifiersDialog`; so instead of suppressing that dialog we let it render and
 // drive it headlessly — `rollStrikeAttack` queues the disabled slugs, and the
-// `renderCheckModifiersDialog` hook applies them to the real post-clone check and resolves
-// the dialog without showing any UI.
-
-interface CheckLike { modifiers?: { slug?: string; ignored?: boolean }[]; calculateTotal?: () => void; }
-interface CheckDialogLike {
-  check?: CheckLike;
-  resolve?: (value: boolean) => void;
-  close?: (opts?: Dict) => unknown;
-  isResolved?: boolean;
-  element?: { hide?: () => void };
-}
-
-let pendingDisabledSlugs: Set<string> | null = null;
-
-/** Mirror PF2e's dialog: set `.ignored` on a check's matching modifiers (by slug) and
- *  recompute the total. Applied to the real post-clone check by the dialog hook. */
-export function applyDisabledSlugsToCheck(check: CheckLike, disabledSlugs: Iterable<string>): void {
-  const disabled = new Set(disabledSlugs);
-  for (const m of check.modifiers ?? []) {
-    if (disabled.has(m.slug ?? "")) m.ignored = true;
-  }
-  check.calculateTotal?.();
-}
-
-/** `renderCheckModifiersDialog` handler. If a strike attack queued disabled slugs, apply
- *  them to the (post-clone) check and resolve the dialog headlessly — no UI is shown.
- *  Inert (leaves the dialog untouched) for any other check and on desktop. */
-export function onRenderCheckDialog(app: CheckDialogLike): void {
-  const pending = pendingDisabledSlugs;
-  if (!pending) return;
-  pendingDisabledSlugs = null; // one-shot: consume the queue
-  try {
-    app.element?.hide?.(); // hide before close to avoid a flash
-    if (app.check) applyDisabledSlugsToCheck(app.check, pending);
-    app.isResolved = true;
-    app.resolve?.(true);
-    app.close?.();
-  } catch (err) {
-    console.error("[pf2e-mobile] strike attack dialog toggle failed", err);
-    app.resolve?.(true); // never hang the roll
-  }
-}
-
-let dialogHookInstalled = false;
-/** Register the dialog interceptor once. Inert unless a strike roll queues slugs, so it is
- *  a no-op for every other check and entirely on desktop. Call at startup. */
-export function installStrikeRollDialogHook(): void {
-  if (dialogHookInstalled) return;
-  dialogHookInstalled = true;
-  (Hooks as unknown as { on?: (n: string, fn: (app: CheckDialogLike) => void) => void })?.on?.(
-    "renderCheckModifiersDialog",
-    onRenderCheckDialog,
-  );
-}
+// `renderCheckModifiersDialog` hook (installed by `checkDialog.ts`) applies them to the
+// real post-clone check and resolves the dialog without showing any UI.
 
 /** Roll one MAP variant of a strike (variantIndex 0/1/2 → MAP 0/-5/-10). With
  *  `disabledSlugs` (the user unchecked some modifiers), queue them and FORCE PF2e's
@@ -136,11 +85,11 @@ export function rollStrikeAttack(
     if (!variant) throw new Error(`no variant ${variantIndex} on strike ${strikeIndex}`);
     const slugs = opts?.disabledSlugs ?? [];
     if (slugs.length === 0) return variant.roll(skipDialogEvent("showCheckDialogs"));
-    pendingDisabledSlugs = new Set(slugs);
+    queueCheckOptions({ disabledSlugs: slugs });
     try {
       return await variant.roll(showDialogEvent("showCheckDialogs"));
     } finally {
-      pendingDisabledSlugs = null;
+      clearQueuedCheckOptions();
     }
   });
 }
