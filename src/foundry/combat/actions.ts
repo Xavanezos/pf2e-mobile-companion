@@ -38,7 +38,7 @@ async function guard(run: () => Promise<unknown>): Promise<void> {
 
 /** Create this character's combatant in the active encounter from their token on
  *  the viewed scene — what desktop's tracker/sheet does implicitly. Null when the
- *  character has no token there (toast, caller aborts). */
+ *  character has no token there or creation fails (toast, caller aborts). */
 async function ensureCombatant(combat: LiveEncounter, actorId: string): Promise<string | null> {
   const actor = (game as any)?.actors?.get(actorId) as LiveActor | undefined;
   const token = actor?.getActiveTokens?.(false, true)?.[0];
@@ -49,7 +49,12 @@ async function ensureCombatant(combat: LiveEncounter, actorId: string): Promise<
   const created = await combat.createEmbeddedDocuments?.("Combatant", [
     { actorId, tokenId: token.id, sceneId: token.parent?.id },
   ]);
-  return created?.[0]?.id ?? null;
+  const id = created?.[0]?.id ?? null;
+  if (!id) {
+    console.error("[pf2e-mobile] combatant creation returned no id", created);
+    (ui as any)?.notifications?.error?.("Couldn't join the encounter — see console.");
+  }
+  return id;
 }
 
 /** Roll a combatant's initiative using the chosen statistic. PF2e locks
@@ -66,7 +71,7 @@ export function rollInitiativeWith(actorId: string, combatantId: string | null, 
     const combat = activeEncounter();
     if (!combat?.rollInitiative) throw new Error("no active encounter");
     const id = combatantId ?? (await ensureCombatant(combat, actorId));
-    if (!id) return; // no token on the scene — already toasted
+    if (!id) return; // no token / creation failed — already toasted
     const actor = (game as any)?.actors?.get(actorId) as LiveActor | undefined;
     if (actor?.update && actor.system?.initiative?.statistic !== statistic) {
       await actor.update({ "system.initiative.statistic": statistic });

@@ -21,11 +21,16 @@ function stub(opts: {
     updates: [] as Record<string, unknown>[],
     created: [] as Array<{ type: string; data: Record<string, unknown>[] }>,
     warned: 0,
+    errored: 0,
+    getActiveTokensCalls: [] as Array<[boolean | undefined, boolean | undefined]>,
   };
   const actor = {
     system: { initiative: { statistic: opts.currentStatistic ?? "perception" } },
     update: (data: Record<string, unknown>) => { calls.updates.push(data); return Promise.resolve(true); },
-    getActiveTokens: (_linked?: boolean, _document?: boolean) => opts.activeTokens ?? [],
+    getActiveTokens: (linked?: boolean, document?: boolean) => {
+      calls.getActiveTokensCalls.push([linked, document]);
+      return opts.activeTokens ?? [];
+    },
   };
   const combat = {
     combatant: "currentActorId" in opts ? { actor: { id: opts.currentActorId } } : null,
@@ -37,7 +42,7 @@ function stub(opts: {
     },
   };
   (globalThis as { game?: unknown }).game = { combat: opts.noCombat ? null : combat, actors: { get: () => actor } };
-  (globalThis as { ui?: unknown }).ui = { notifications: { error: () => {}, warn: () => { calls.warned += 1; } } };
+  (globalThis as { ui?: unknown }).ui = { notifications: { error: () => { calls.errored += 1; }, warn: () => { calls.warned += 1; } } };
   return calls;
 }
 
@@ -71,6 +76,7 @@ describe("rollInitiativeWith", () => {
       createdCombatants: [{ id: "c9" }],
     });
     await rollInitiativeWith("hero", null, "perception");
+    expect(calls.getActiveTokensCalls).toEqual([[false, true]]);
     expect(calls.created).toHaveLength(1);
     expect(calls.created[0].type).toBe("Combatant");
     expect(calls.created[0].data).toEqual([{ actorId: "hero", tokenId: "tok1", sceneId: "scene1" }]);
@@ -84,6 +90,17 @@ describe("rollInitiativeWith", () => {
     await expect(rollInitiativeWith("hero", null, "perception")).resolves.toBeUndefined();
     expect(calls.warned).toBe(1);
     expect(calls.created).toHaveLength(0);
+    expect(calls.rolled).toHaveLength(0);
+  });
+
+  it("toasts and never rolls when joining the encounter fails (creation returns no id)", async () => {
+    const calls = stub({
+      currentStatistic: "perception",
+      activeTokens: [{ id: "tok1", parent: { id: "scene1" } }],
+      createdCombatants: [],
+    });
+    await expect(rollInitiativeWith("hero", null, "perception")).resolves.toBeUndefined();
+    expect(calls.errored).toBe(1);
     expect(calls.rolled).toHaveLength(0);
   });
 });
