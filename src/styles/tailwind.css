@@ -104,8 +104,18 @@ body.pf2e-mobile-active .pf2e-mc-surfaced {
   top: 50% !important;
   transform: translate(-50%, -50%) !important;
   max-width: 96vw !important;
-  max-height: 90dvh !important;
   height: auto !important;
+}
+
+/* max-height is pinned separately, lifted while a window animates shut: Foundry v14
+   closes an AppV2 window by adding .minimizing and transitioning an inline
+   max-height to 0 — an unconditional !important pin beats that inline style, the
+   transition never fires, and every close sits out Foundry's 1s fallback with the
+   window frozen fully visible (feels like the tap did nothing). */
+body.pf2e-mobile-active .application:not(.minimizing),
+body.pf2e-mobile-active .app.window-app:not(.minimizing),
+body.pf2e-mobile-active .pf2e-mc-surfaced:not(.minimizing) {
+  max-height: 90dvh !important;
 }
 body.pf2e-mobile-active .application .window-content,
 body.pf2e-mobile-active .app.window-app .window-content,
