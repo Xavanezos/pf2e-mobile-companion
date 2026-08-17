@@ -122,11 +122,28 @@ export function onRenderCheckDialog(app: CheckDialogLike): void {
     }
     app.isResolved = true;
     app.resolve?.(true);
-    app.close?.();
+    closeSoon(app);
   } catch (err) {
     console.error("[pf2e-mobile] check dialog drive failed", err);
     app.resolve?.(true); // never hang the roll
+    closeSoon(app); // the dialog is already hidden — don't leak its element either
   }
+}
+
+/** Close now AND once more on the next tick. This hook fires mid-render, while the
+ *  dialog is still in AppV1's RENDERING state — where `close()` is silently ignored,
+ *  leaking one hidden dialog element into <body> per driven roll. The retry lands
+ *  after the render settles; whichever attempt runs second is a no-op. */
+function closeSoon(app: CheckDialogLike): void {
+  const close = (): void => {
+    try {
+      void app.close?.();
+    } catch {
+      /* already closed */
+    }
+  };
+  close();
+  setTimeout(close, 0);
 }
 
 let dialogHookInstalled = false;

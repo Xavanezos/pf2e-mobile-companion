@@ -130,23 +130,45 @@ describe("checkDialog", () => {
     expect(secondResolved).toBe(false); // left for the real dialog
   });
 
-  it("never hangs when applying the queued options throws — resolve(true) is still called", () => {
+  it("never hangs when applying the queued options throws — resolve(true) is still called and the dialog still closes", () => {
     let resolved: boolean | null = null;
-    let closed = false;
+    let closed = 0;
     const dialog = {
       check: {
         modifiers: [{ slug: "ability", ignored: false }],
         calculateTotal: () => { throw new Error("boom"); },
       },
       resolve: (v: boolean) => { resolved = v; },
-      close: () => { closed = true; },
+      close: () => { closed++; },
       element: { hide: () => {} },
     };
 
     queueCheckOptions({ disabledSlugs: ["ability"] });
     expect(() => onRenderCheckDialog(dialog)).not.toThrow();
     expect(resolved).toBe(true); // the roll must proceed, never hang
-    expect(closed).toBe(false); // the throw happened before close() — resolve(true) alone unblocks the roll
+    expect(closed).toBeGreaterThan(0); // the hidden dialog must not leak either
+  });
+
+  it("retries close on the next tick — a close ignored mid-render must not leak the hidden dialog", () => {
+    vi.useFakeTimers();
+    try {
+      let closes = 0;
+      const dialog = {
+        // AppV1 silently ignores close() while still RENDERING, which is when the
+        // render hook fires — the deferred retry lands after the render settles.
+        check: { modifiers: [], calculateTotal: () => {} },
+        resolve: () => {},
+        close: () => { closes++; },
+        element: { hide: () => {} },
+      };
+      queueCheckOptions({ disabledSlugs: ["x"] });
+      onRenderCheckDialog(dialog);
+      expect(closes).toBe(1); // immediate attempt
+      vi.runAllTimers();
+      expect(closes).toBe(2); // deferred retry after the render tick
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("applyDisabledSlugsToCheck disables matching modifiers (by slug) and recomputes", () => {
