@@ -31,19 +31,39 @@ export function pauseCanvas(): void {
   cv?.app?.ticker?.stop?.();
 }
 
-/** Ensure the canvas shows the active scene (the one the rest of the app
- *  mirrors). No-op if already viewing it or the canvas is off. */
-export async function viewActiveScene(): Promise<void> {
+/** The scene this client is looking at: the canvas's viewed scene when ready,
+ *  else the active scene. The viewed scene can differ from the active one — a GM
+ *  "pull to scene" moves a player without activating — and every Map-tab consumer
+ *  (render data, tap hit-tests, token moves) must follow the VIEWED scene or taps
+ *  and drags silently mismatch the canvas. */
+export function viewedScene(): any {
   const cv = liveCanvas();
-  const active = (game as any)?.scenes?.active;
-  if (!cv?.ready || !active) return;
-  if (cv.scene?.id !== active.id) {
+  if (cv?.ready && cv.scene) return cv.scene;
+  return (game as any)?.scenes?.active ?? null;
+}
+
+/** Ensure the canvas is viewing the scene this client belongs on: the user's own
+ *  viewed scene when set (Foundry updates it on activation changes AND GM pulls),
+ *  falling back to the active scene. Never forces `scenes.active` over a scene the
+ *  user was pulled to — that would yank the player off their battle map every time
+ *  the Map tab opened. No-op when already viewing it or the canvas is off. */
+export async function ensureSceneViewed(): Promise<void> {
+  const cv = liveCanvas();
+  const g = game as any;
+  const target = g?.scenes?.get?.(g?.user?.viewedScene) ?? g?.scenes?.active;
+  if (!cv?.ready || !target) return;
+  if (cv.scene?.id !== target.id) {
     try {
-      await active.view();
+      await target.view();
     } catch (err) {
       console.error("[pf2e-mobile] scene view failed", err);
     }
   }
+}
+
+function viewport(): { w: number; h: number } {
+  const g = globalThis as any;
+  return { w: g.innerWidth ?? 0, h: g.innerHeight ?? 0 };
 }
 
 /** Center + zoom the canvas so the whole padded scene fits the window. */
@@ -51,8 +71,35 @@ export function fitActiveScene(): void {
   const cv = liveCanvas();
   const dims = cv?.dimensions;
   if (!cv?.ready || !dims) return;
-  const scale = Math.min(window.innerWidth / dims.width, window.innerHeight / dims.height);
+  const { w, h } = viewport();
+  const scale = Math.min(w / dims.width, h / dims.height);
   cv.pan?.({ x: dims.width / 2, y: dims.height / 2, scale });
+}
+
+/** Zoom for the token-focused home view: ~9 grid squares across the viewport's
+ *  short side — close enough that tokens are comfortable tap targets, wide enough
+ *  for the immediate tactical context. Clamped to a sane range for extreme
+ *  viewport/grid combinations. */
+export function focusScale(shortSidePx: number, gridSize: number): number {
+  const CELLS_ACROSS = 9;
+  const scale = shortSidePx / (Math.max(1, gridSize) * CELLS_ACROSS);
+  return Math.min(2, Math.max(0.2, scale));
+}
+
+/** Home the view on the character's own token at a readable zoom; when they have
+ *  no token on the viewed scene, fall back to fitting the whole scene. Fitting the
+ *  padded scene on a phone renders tokens ~10px — unusable as a default. */
+export function focusOwnToken(actorId: string | null): void {
+  const cv = liveCanvas();
+  if (!cv?.ready) return;
+  const tok = actorId
+    ? cv.tokens?.placeables?.find?.((t: any) => t?.actor?.id === actorId)
+    : null;
+  if (!tok) return fitActiveScene();
+  const grid = cv.scene?.grid?.size ?? 100;
+  const { w, h } = viewport();
+  const scale = focusScale(Math.min(w, h), grid);
+  cv.pan?.({ x: tok.center?.x ?? tok.x, y: tok.center?.y ?? tok.y, scale });
 }
 
 // Cosmetic layers hidden on the mobile map so it reads as a clean tactical board.

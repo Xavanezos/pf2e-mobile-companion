@@ -48,8 +48,8 @@ interface DragPreview {
  *  always opens that popup. The canvas itself draws the scene, walls, lighting, fog,
  *  and tokens natively. `useScene` supplies the popup's per-token display data. */
 export function CanvasMap() {
-  useCanvasLifecycle();
   const actorId = useAppStore((s) => s.actorId);
+  useCanvasLifecycle(actorId);
   const view = useScene(actorId);
 
   const viewportRef = useRef<HTMLDivElement>(null);

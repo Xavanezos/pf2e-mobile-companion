@@ -61,6 +61,7 @@ export function liveTokenOrigin(id: string): { left: number; top: number } | nul
   const cv = (globalThis as any).canvas;
   const doc =
     cv?.tokens?.placeables?.find?.((t: any) => t.id === id)?.document ??
+    cv?.scene?.tokens?.get?.(id) ??
     (globalThis as any).game?.scenes?.active?.tokens?.get?.(id);
   if (!doc || typeof doc.x !== "number" || typeof doc.y !== "number") return null;
   return { left: doc.x, top: doc.y };
