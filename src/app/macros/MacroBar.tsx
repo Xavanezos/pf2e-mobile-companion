@@ -1,18 +1,20 @@
 import type { HotbarView } from "../../foundry/macros/types";
 
 /** The pinned macro strip on the Map tab: a horizontal scroll of the player's
- *  hotbar macros (icon + tiny name); tapping runs the macro. An empty hotbar
- *  shows a hint instead. Pinned (`shrink-0`) so it never scrolls away. */
-export function MacroBar({ macros, onRun }: { macros: HotbarView; onRun: (id: string) => void }) {
-  if (macros.length === 0) {
-    return (
-      <div className="shrink-0 border-t border-zinc-800 bg-zinc-950 px-3 py-2 text-center text-xs text-zinc-500">
-        No macros on your hotbar — add them from the desktop.
-      </div>
-    );
-  }
+ *  hotbar macros (icon + tiny name); tapping runs the macro, and the trailing
+ *  "+" opens the macro picker. An empty hotbar keeps the "+" so players can fill
+ *  the bar without the desktop client. Pinned (`shrink-0`) so it never scrolls
+ *  away. */
+export function MacroBar({ macros, onRun, onAdd }: {
+  macros: HotbarView;
+  onRun: (id: string) => void;
+  onAdd: () => void;
+}) {
   return (
-    <div className="flex shrink-0 gap-2 overflow-x-auto border-t border-zinc-800 bg-zinc-950 px-2 py-2">
+    <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-t border-zinc-800 bg-zinc-950 px-2 py-2">
+      {macros.length === 0 && (
+        <span className="flex-1 text-center text-xs text-zinc-500">No macros on your hotbar yet.</span>
+      )}
       {macros.map((m) => (
         <button
           key={m.slot}
@@ -33,6 +35,17 @@ export function MacroBar({ macros, onRun }: { macros: HotbarView; onRun: (id: st
           </span>
         </button>
       ))}
+      <button
+        onClick={onAdd}
+        title="Add macro"
+        aria-label="Add macro"
+        className="flex w-16 shrink-0 flex-col items-center gap-1"
+      >
+        <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-zinc-900 text-zinc-400 ring-1 ring-dashed ring-zinc-600">
+          <i className="fas fa-plus" aria-hidden="true" />
+        </span>
+        <span className="w-full truncate text-center text-[10px] leading-tight text-zinc-500">Add</span>
+      </button>
     </div>
   );
 }
