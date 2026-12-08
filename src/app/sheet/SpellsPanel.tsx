@@ -9,6 +9,9 @@ import { castSpell, castRitual, consumeActivation } from "../../foundry/spells/c
 import { setFocusPoints } from "../../foundry/spells/spellbook";
 import type { SpellEntryView, SpellRowView } from "../../foundry/spells/types";
 import { loc } from "../../foundry/i18n";
+import { useToggles } from "../actions/useToggles";
+import { ToggleBar } from "../actions/ToggleBar";
+import { setToggle } from "../../foundry/actor/toggles";
 
 type Section = "known" | "rituals" | "activations";
 const SECTIONS: { id: Section; label: string }[] = [
@@ -21,6 +24,7 @@ const SECTIONS: { id: Section; label: string }[] = [
  *  Known Spells / Rituals / Activations. */
 export function SpellsPanel({ actorId }: { actorId: string }) {
   const view = useSpells(actorId);
+  const spellToggles = useToggles(actorId, "spellcasting");
   const [section, setSection] = useState<Section>("known");
   const [detailSpellId, setDetailSpellId] = useState<string | null>(null);
   const [spellbookEntryId, setSpellbookEntryId] = useState<string | null>(null);
@@ -36,11 +40,27 @@ export function SpellsPanel({ actorId }: { actorId: string }) {
 
   if (view === null) return <div className="p-4 text-sm text-zinc-500">Loading spells…</div>;
 
+  // The sheet keeps spellcasting-placement toggles on its Spellcasting tab.
+  const toggleBar = spellToggles && spellToggles.length > 0 && (
+    <ToggleBar
+      toggles={spellToggles}
+      onToggle={(t, value, suboption) => void setToggle(actorId, t.domain, t.option, t.itemId, value, suboption)}
+    />
+  );
+
   const empty = view.entries.length === 0 && view.ritualRanks.length === 0 && view.activations.length === 0;
-  if (empty) return <div className="p-4 text-sm text-zinc-500">No spellcasting.</div>;
+  if (empty) {
+    return (
+      <div>
+        {toggleBar}
+        <div className="p-4 text-sm text-zinc-500">No spellcasting.</div>
+      </div>
+    );
+  }
 
   return (
     <div>
+      {toggleBar}
       {focus && (
         <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-3 py-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Focus Points</span>

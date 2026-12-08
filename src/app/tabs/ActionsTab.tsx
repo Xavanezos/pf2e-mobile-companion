@@ -49,7 +49,7 @@ export function ActionsTab() {
       {toggles && toggles.length > 0 && (
         <ToggleBar
           toggles={toggles}
-          onToggle={(t, value) => void setToggle(actorId, t.domain, t.option, t.itemId, value)}
+          onToggle={(t, value, suboption) => void setToggle(actorId, t.domain, t.option, t.itemId, value, suboption)}
         />
       )}
       <nav className="flex gap-1 overflow-x-auto border-b border-zinc-800 bg-zinc-950 px-2 py-1">
