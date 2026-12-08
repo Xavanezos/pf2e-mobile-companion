@@ -20,7 +20,7 @@
 //     MANDATORY: without it the GM clears our targets (our `viewedScene` stays
 //     null on its copy → users.mjs scene-match guard).
 
-import { isCanvasReady } from "../canvas/lifecycle";
+import { isCanvasReady, viewedScene } from "../canvas/lifecycle";
 
 interface TokenStandIn {
   id: string;
@@ -29,11 +29,7 @@ interface TokenStandIn {
   scene: unknown;
 }
 
-function activeScene(): any {
-  return (game as any)?.scenes?.active ?? null;
-}
-
-/** A PF2e-compatible target stand-in built from a token id on the active scene.
+/** A PF2e-compatible target stand-in built from a token id on the viewed scene.
  *  PF2e reads `.document`/`.actor`; we omit `object` so its geometry stays dormant. */
 function standInFor(scene: any, tokenId: string): TokenStandIn | null {
   const doc = scene?.tokens?.get(tokenId);
@@ -55,14 +51,14 @@ export function getTargetIds(): string[] {
   return ((game as any)?.user?.targets?.ids ?? []) as string[];
 }
 
-/** Set the user's targets to exactly `tokenIds` (ids of tokens on the active
- *  scene). Updates `game.user.targets` locally (so mobile rolls hit the target)
- *  and broadcasts to the table (so the GM sees reticles). Ids not on the active
- *  scene are dropped. */
+/** Set the user's targets to exactly `tokenIds` (ids of tokens on the scene this
+ *  client is viewing — after a GM pull that isn't the active scene). Updates
+ *  `game.user.targets` locally (so mobile rolls hit the target) and broadcasts to
+ *  the table (so the GM sees reticles). Ids not on that scene are dropped. */
 export function setTargets(tokenIds: string[]): void {
   guard(() => {
     const user = (game as any)?.user;
-    const scene = activeScene();
+    const scene = viewedScene();
     if (!user?.targets || !scene) return;
     const desired = new Set(tokenIds.filter((id) => scene.tokens?.get(id)));
 
@@ -118,6 +114,6 @@ export function clearTargets(): void {
       return;
     }
     (user.targets as any).clear?.();
-    user.broadcastActivity?.({ sceneId: activeScene()?.id ?? null, targets: [] });
+    user.broadcastActivity?.({ sceneId: viewedScene()?.id ?? null, targets: [] });
   });
 }

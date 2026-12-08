@@ -87,6 +87,18 @@ describe("targeting", () => {
     expect([...user.targets]).toEqual([]); // no fake stand-in added to the set
   });
 
+  // Regression: a GM pull-to-scene parks the player on a scene that isn't the active
+  // one. Tokens must resolve against the scene the canvas is showing, or Target
+  // silently does nothing.
+  it("canvas mode: targets tokens on the viewed scene when it differs from the active one", () => {
+    const { calls, tokens } = stubCanvas();
+    const g = (globalThis as any).game;
+    g.scenes.active = { id: "s1", tokens: { get: () => undefined } };
+    (globalThis as any).canvas = { ready: true, scene: { id: "s2", tokens: { get: (id: string) => tokens.get(id) } } };
+    setTargets(["a"]);
+    expect(calls).toEqual([{ id: "a", on: true }]);
+  });
+
   it("canvas mode: clearTargets untargets each targeted placeable natively", () => {
     const { calls, user, tokens } = stubCanvas();
     user.targets.add(tokens.get("a").object);
