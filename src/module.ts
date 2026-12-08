@@ -3,6 +3,7 @@ import {
 } from "./foundry/settings";
 import { applyTakeover } from "./foundry/takeover";
 import { installCheckDialogHook } from "./foundry/actor/checkDialog";
+import { installDialogSessionHooks } from "./foundry/actor/dialogSession";
 
 const MODULE_ID = "pf2e-mobile-companion";
 
@@ -20,6 +21,7 @@ Hooks.once("ready", async () => {
   }
   console.log(`${MODULE_ID} | mobile mode — taking over`);
   installCheckDialogHook();
+  installDialogSessionHooks();
   await installReactRefreshPreamble();
   await applyTakeover(mountApp);
 });

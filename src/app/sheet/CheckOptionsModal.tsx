@@ -24,9 +24,9 @@ function buildOptions(disabledSlugs: string[], enabledSlugs: string[], custom: C
   return opts;
 }
 
-/** Skill/save/perception modifier sheet: same checkbox-row + live-total pattern as
- *  `StrikeAttackModal`, plus a custom-modifier mini-form and a fortune/misfortune
- *  segmented control (PF2e dialog parity). Symmetric toggling: each row's checkbox is
+/** Check modifier sheet (skills, saves, perception, initiative, strike attacks):
+ *  checkbox rows with a live total, a custom-modifier mini-form and a
+ *  fortune/misfortune segmented control (PF2e dialog parity). Symmetric toggling: each row's checkbox is
  *  seeded from `row.enabled` (PF2e ships some modifiers listed-but-unchecked, e.g.
  *  situational bonuses), and un-ticking an enabled row or ticking a disabled one is
  *  diffed against that original state into `disabledSlugs`/`enabledSlugs` every render

@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useChatStore } from "../chatStore";
 import { useAppStore } from "../store";
 import { ChatCard } from "../chat/ChatCard";
-import { DamageRollModal } from "../chat/DamageRollModal";
 import { SaveRollModal } from "../chat/SaveRollModal";
 import { SpellEffectModal } from "../chat/SpellEffectModal";
 import { ContentLinkModal } from "../sheet/ContentLinkModal";
-import { StrikeDamageModal } from "../actions/StrikeDamageModal";
-import { rollAttackCardDamage, previewAttackCardDamage, attackCardLabel } from "../../foundry/actor/strikeChatActions";
+import { DamageOptionsModal } from "../actions/DamageOptionsModal";
+import { startAttackCardDamage, attackCardLabel } from "../../foundry/actor/strikeChatActions";
+import { startSpellDamage, spellCardLabel } from "../../foundry/spells/chatActions";
 import { isNearBottom } from "../chat/scroll";
 import { ChatMessageActionsModal } from "../chat/ChatMessageActionsModal";
 import { messageActions, type ChatMessageAction } from "../../foundry/chat/messageActions";
@@ -70,7 +70,9 @@ export function ChatTab() {
     <div ref={list} className="flex flex-col gap-2 p-3">
       {messages.map((m) => <ChatCard key={m.id} summary={m} onInteract={setPopup} onLongPress={openActions} />)}
       <div ref={bottom} />
-      {popup?.kind === "damage" && <DamageRollModal messageId={popup.messageId} onClose={close} />}
+      {popup?.kind === "damage" && (
+        <DamageOptionsModal title={spellCardLabel(popup.messageId)} start={() => startSpellDamage(popup.messageId)} onClose={close} />
+      )}
       {popup?.kind === "save" && actorId && (
         <SaveRollModal actorId={actorId} saveType={popup.saveType} dc={popup.dc} messageId={popup.messageId} onClose={close} />
       )}
@@ -79,11 +81,9 @@ export function ChatTab() {
       )}
       {popup?.kind === "content-link" && <ContentLinkModal uuid={popup.uuid} onClose={close} />}
       {popup?.kind === "strike-damage" && (
-        <StrikeDamageModal
+        <DamageOptionsModal
           title={attackCardLabel(popup.messageId)}
-          rollLabel={popup.critical ? "Roll Critical" : "Roll Damage"}
-          loadFormula={() => previewAttackCardDamage(popup.messageId, { critical: popup.critical })}
-          onRoll={() => void rollAttackCardDamage(popup.messageId, { critical: popup.critical })}
+          start={() => startAttackCardDamage(popup.messageId, { critical: popup.critical })}
           onClose={close}
         />
       )}

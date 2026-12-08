@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { rollAttackCardDamage, previewAttackCardDamage, attackCardLabel } from "../src/foundry/actor/strikeChatActions";
+import { startAttackCardDamage, attackCardLabel } from "../src/foundry/actor/strikeChatActions";
+import { onRenderDialog, DamageSession } from "../src/foundry/actor/dialogSession";
+
+let duringRoll: (() => void) | null = null;
 
 interface Call { method: string; args: unknown[]; }
 
@@ -9,8 +12,8 @@ function stub(): Call[] {
     (a[0] as { getFormula?: boolean })?.getFormula ? (m === "critical" ? "2d8+8 slashing" : "1d8+4 slashing") : undefined;
   const strike = {
     label: "Longsword",
-    damage: (...a: unknown[]) => { calls.push({ method: "damage", args: a }); return Promise.resolve(formulaFor("damage", a)); },
-    critical: (...a: unknown[]) => { calls.push({ method: "critical", args: a }); return Promise.resolve(formulaFor("critical", a)); },
+    damage: (...a: unknown[]) => { calls.push({ method: "damage", args: a }); duringRoll?.(); return Promise.resolve(formulaFor("damage", a)); },
+    critical: (...a: unknown[]) => { calls.push({ method: "critical", args: a }); duringRoll?.(); return Promise.resolve(formulaFor("critical", a)); },
   };
   const message = { _attack: strike, item: { name: "Longsword" } };
   (globalThis as { game?: unknown }).game = {
@@ -27,30 +30,32 @@ function stub(): Call[] {
 
 describe("strike chat actions", () => {
   let calls: Call[];
-  beforeEach(() => { calls = stub(); });
+  beforeEach(() => { duringRoll = null; calls = stub(); });
 
-  it("rolls damage via the message's resolved strike with a click event", async () => {
-    await rollAttackCardDamage("m1");
+  const dialog = () => ({ element: Object.assign([], { hide: () => {} }), getData: async () => ({}), close: () => {} });
+
+  it("starts damage via the message's resolved strike with the damage dialog forced open", async () => {
+    duringRoll = () => onRenderDialog("damage", dialog());
+    const session = await startAttackCardDamage("m1");
     expect(calls[0].method).toBe("damage");
-    expect((calls[0].args[0] as { event?: { type?: string } }).event?.type).toBe("click");
+    const event = (calls[0].args[0] as { event?: { type?: string; shiftKey?: boolean } }).event;
+    expect(event?.type).toBe("click");
+    expect(event?.shiftKey).toBe(true); // showDamageDialogs=false → forcing it needs shiftKey true
+    expect(session).toBeInstanceOf(DamageSession);
   });
 
-  it("rolls critical when critical:true", async () => {
-    await rollAttackCardDamage("m1", { critical: true });
+  it("starts critical when critical:true", async () => {
+    duringRoll = () => onRenderDialog("damage", dialog());
+    await startAttackCardDamage("m1", { critical: true });
     expect(calls[0].method).toBe("critical");
-  });
-
-  it("previews the damage formula without rolling (getFormula)", async () => {
-    expect(await previewAttackCardDamage("m1")).toBe("1d8+4 slashing");
-    expect((calls[0].args[0] as { getFormula?: boolean }).getFormula).toBe(true);
   });
 
   it("returns the strike label for the popup title", () => {
     expect(attackCardLabel("m1")).toBe("Longsword");
   });
 
-  it("never throws / returns null when the message has no strike", async () => {
-    await expect(rollAttackCardDamage("missing")).resolves.toBeUndefined();
-    expect(await previewAttackCardDamage("missing")).toBeNull();
+  it("returns null when the message has no strike", async () => {
+    expect(await startAttackCardDamage("missing")).toBeNull();
+    expect(calls).toEqual([]);
   });
 });

@@ -2,15 +2,12 @@ import { useState } from "react";
 import { useAppStore } from "../store";
 import { useStrikes } from "../actions/useStrikes";
 import { StrikeCard } from "../actions/StrikeCard";
-import { StrikeAttackModal } from "../actions/StrikeAttackModal";
-import { StrikeDamageModal } from "../actions/StrikeDamageModal";
+import { StrikeAttackSheet } from "../actions/StrikeAttackSheet";
+import { DamageOptionsModal } from "../actions/DamageOptionsModal";
 import {
-  rollStrikeAttack,
-  rollStrikeDamage,
-  rollStrikeCritical,
+  startStrikeAttack,
+  startStrikeDamage,
   runAuxiliaryAction,
-  previewStrikeDamage,
-  previewStrikeAttack,
   setStrikeAmmo,
 } from "../../foundry/actor/strikeActions";
 import type { StrikeView } from "../../foundry/actor/types";
@@ -97,26 +94,16 @@ export function ActionsTab() {
         ))}
 
       {prompt?.kind === "attack" && (
-        <StrikeAttackModal
-          strike={prompt.strike}
-          variantIndex={prompt.variantIndex}
-          loadPreview={(disabled) => previewStrikeAttack(actorId, prompt.strike.index, prompt.variantIndex, disabled)}
-          onRoll={(disabled) =>
-            void rollStrikeAttack(actorId, prompt.strike.index, prompt.variantIndex, { disabledSlugs: disabled })
-          }
+        <StrikeAttackSheet
+          title={prompt.strike.label}
+          start={() => startStrikeAttack(actorId, prompt.strike.index, prompt.variantIndex)}
           onClose={() => setPrompt(null)}
         />
       )}
       {(prompt?.kind === "damage" || prompt?.kind === "crit") && (
-        <StrikeDamageModal
+        <DamageOptionsModal
           title={prompt.strike.label}
-          rollLabel={prompt.kind === "crit" ? "Roll Critical" : "Roll Damage"}
-          loadFormula={() => previewStrikeDamage(actorId, prompt.strike.index, prompt.kind === "crit")}
-          onRoll={() =>
-            void (prompt.kind === "crit"
-              ? rollStrikeCritical(actorId, prompt.strike.index)
-              : rollStrikeDamage(actorId, prompt.strike.index))
-          }
+          start={() => startStrikeDamage(actorId, prompt.strike.index, prompt.kind === "crit")}
           onClose={() => setPrompt(null)}
         />
       )}

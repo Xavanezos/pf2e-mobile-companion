@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
+import { onRenderDialog, DamageSession } from "../src/foundry/actor/dialogSession";
 import {
   findSpellEffectUuid,
-  buildSpellBaseDamage,
-  rollSpellDamage,
+  startSpellDamage,
+  spellCardLabel,
   rollSpellSave,
   applySpellEffect,
 } from "../src/foundry/spells/chatActions";
@@ -19,33 +20,17 @@ describe("findSpellEffectUuid", () => {
   });
 });
 
-describe("buildSpellBaseDamage", () => {
-  it("joins damage partials as 'formula [category] type'", () => {
-    expect(buildSpellBaseDamage({ "0": { formula: "2d4", type: "fire", category: null } })).toBe("2d4 fire");
-    expect(
-      buildSpellBaseDamage({
-        a: { formula: "1d6", type: "fire", category: null },
-        b: { formula: "1d6", type: "fire", category: "persistent" },
-      }),
-    ).toBe("1d6 fire + 1d6 persistent fire");
-  });
-  it("renders a formula-only partial (no type/category)", () => {
-    expect(buildSpellBaseDamage({ "0": { formula: "1d6" } })).toBe("1d6");
-  });
-
-  it("returns empty string when there is no damage", () => {
-    expect(buildSpellBaseDamage(undefined)).toBe("");
-    expect(buildSpellBaseDamage({})).toBe("");
-  });
-});
-
 interface Call { method: string; args: unknown[] }
 
 function stub() {
   const calls: Call[] = [];
   const spell = {
     name: "Breathe Fire",
-    rollDamage: (...args: unknown[]) => { calls.push({ method: "rollDamage", args }); return Promise.resolve(); },
+    rollDamage: (...args: unknown[]) => {
+      calls.push({ method: "rollDamage", args });
+      onRenderDialog("damage", { element: Object.assign([], { hide: () => {} }), getData: async () => ({}), close: () => {} } as never);
+      return Promise.resolve();
+    },
   };
   const reflex = {
     roll: (...args: unknown[]) => { calls.push({ method: "save.roll", args }); return Promise.resolve(); },
@@ -67,24 +52,30 @@ function stub() {
   return { calls };
 }
 
-describe("rollSpellDamage", () => {
-  it("calls rollDamage on the message's cast spell with a click event", async () => {
+describe("startSpellDamage", () => {
+  it("starts rollDamage on the message's cast spell and returns its damage dialog", async () => {
     const { calls } = stub();
-    await rollSpellDamage("m1");
+    const session = await startSpellDamage("m1");
     expect(calls[0].method).toBe("rollDamage");
     expect((calls[0].args[0] as { type?: string }).type).toBe("click");
+    expect(session).toBeInstanceOf(DamageSession);
   });
-  it("forces PF2e's damage dialog to skip by mirroring showDamageDialogs into the event", async () => {
+  it("forces PF2e's damage dialog open whatever showDamageDialogs is", async () => {
     const { calls } = stub(); // stub sets showDamageDialogs: true
-    await rollSpellDamage("m1");
-    expect((calls[0].args[0] as { shiftKey?: boolean }).shiftKey).toBe(true);
+    await startSpellDamage("m1");
+    expect((calls[0].args[0] as { shiftKey?: boolean }).shiftKey).toBe(false);
     (globalThis as { game?: any }).game.user.settings.showDamageDialogs = false;
-    await rollSpellDamage("m1");
-    expect((calls[1].args[0] as { shiftKey?: boolean }).shiftKey).toBe(false);
+    await startSpellDamage("m1");
+    expect((calls[1].args[0] as { shiftKey?: boolean }).shiftKey).toBe(true);
   });
-  it("never throws when there is no spell on the message", async () => {
+  it("returns null when there is no spell on the message", async () => {
     stub();
-    await expect(rollSpellDamage("missing")).resolves.toBeUndefined();
+    expect(await startSpellDamage("missing")).toBeNull();
+  });
+  it("names the sheet after the cast spell", () => {
+    stub();
+    expect(spellCardLabel("m1")).toBe("Breathe Fire");
+    expect(spellCardLabel("missing")).toBe("Spell");
   });
 });
 

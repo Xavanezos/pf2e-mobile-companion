@@ -69,8 +69,8 @@ function liveStatistic(actorId: string, target: RollTarget): Statistic | undefin
 
 const checkModifiers = (s?: Statistic) => s?.check?.modifiers ?? s?.modifiers ?? [];
 
-/** List a check's modifier rows for display — mirrors `previewStrikeAttack`'s
- *  visibility rule: shown when enabled, or disabled-but-not-hidden. */
+/** List a check's modifier rows for display — PF2e's dialog visibility rule:
+ *  shown when enabled, or disabled-but-not-hidden. */
 export function readCheckRows(actorId: string, target: RollTarget): CheckRowView[] {
   return checkModifiers(liveStatistic(actorId, target))
     .filter((m) => m.enabled || !m.hideIfDisabled)

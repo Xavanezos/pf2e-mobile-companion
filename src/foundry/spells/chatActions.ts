@@ -2,16 +2,7 @@
  *  a rejected call surfaces via Foundry's toast and never throws into React. PF2e
  *  owns the rules math — these only trigger and supply the bound actor. */
 
-interface SpellDamagePartial { formula?: string; type?: string; category?: string | null }
-
-/** Pure: a readable base-damage string for the damage popup, e.g. "2d4 fire". */
-export function buildSpellBaseDamage(damage: Record<string, SpellDamagePartial> | undefined): string {
-  if (!damage) return "";
-  return Object.values(damage)
-    .map((d) => [d.formula, d.category ?? "", d.type ?? ""].filter(Boolean).join(" "))
-    .filter(Boolean)
-    .join(" + ");
-}
+import { captureDialog, DamageSession } from "../actor/dialogSession";
 
 /** Pure: pull a spell's linked effect UUID from its description, if any.
  *  PF2e links spell effects as @UUID[Compendium.pf2e.spell-effects.Item.<name-or-id>]. */
@@ -33,23 +24,22 @@ async function guard(run: () => Promise<unknown>): Promise<void> {
   }
 }
 
-/** Roll a cast spell's damage. The cast spell (heightened, at cast rank) is read
- *  off the message via `message.item`; PF2e posts the damage card itself. Spells
- *  have a single damage roll (no critical) in v8.2. */
-export function rollSpellDamage(messageId: string): Promise<void> {
-  return guard(() => {
-    const msg = (game as any)?.messages?.get(messageId);
-    const spell = msg?.item;
-    if (!spell?.rollDamage) throw new Error(`no spell on message ${messageId}`);
-    // PF2e's DamageModifierDialog can't be operated inside the mobile takeover, so
-    // force rollDamage to skip it. rollDamage derives skip-from-event via
-    // eventToRollParams: skipDialog = shiftKey ? !skipDefault : skipDefault, where
-    // skipDefault = !showDamageDialogs. Setting shiftKey to the showDamageDialogs
-    // value makes skipDialog true for either setting — mirroring the save's
-    // explicit skipDialog:true.
-    const showDamageDialogs = !!(game as any)?.user?.settings?.showDamageDialogs;
-    return spell.rollDamage(new PointerEvent("click", { shiftKey: showDamageDialogs }));
-  });
+/** Start a cast spell's damage roll and return its open damage dialog (see
+ *  `dialogSession.ts`). The cast spell (heightened, at cast rank) is read off the
+ *  message via `message.item`; PF2e posts the damage card itself. Spells have a
+ *  single damage roll (no critical). `rollDamage` takes the click event itself;
+ *  shift held against the user's setting forces its dialog open. */
+export async function startSpellDamage(messageId: string): Promise<DamageSession | null> {
+  const spell = (game as any)?.messages?.get(messageId)?.item;
+  if (!spell?.rollDamage) return null;
+  const showDamageDialogs = !!(game as any)?.user?.settings?.showDamageDialogs;
+  const app = await captureDialog("damage", () => spell.rollDamage(new PointerEvent("click", { shiftKey: !showDamageDialogs })));
+  return app ? new DamageSession(app) : null;
+}
+
+/** The cast spell's name, for the damage sheet title. */
+export function spellCardLabel(messageId: string): string {
+  return (game as any)?.messages?.get(messageId)?.item?.name ?? "Spell";
 }
 
 export type SaveMode = "normal" | "fortune" | "misfortune";
